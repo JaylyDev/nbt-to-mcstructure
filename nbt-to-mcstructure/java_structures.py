@@ -13,6 +13,7 @@ from pynbt import (
     TAG_Long,
 )
 from progress_bar import track
+from structure_v1 import build_structure as build_v1_structure
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -557,34 +558,9 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
                 case _:
                     continue
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
-    newStructure = {
-        "format_version": TAG_Int(1),
-        "size": TAG_List(TAG_Int, oldsize),
-        "structure_world_origin": TAG_List(TAG_Int, [0, 0, 0]),
-        "structure": TAG_Compound(
-            {
-                "block_indices": TAG_List(
-                    TAG_List,
-                    [TAG_List(TAG_Int, newBlocks), TAG_List(TAG_Int, newBlocks2)],
-                ),
-                "entities": TAG_List(TAG_Compound, []),
-                "palette": TAG_Compound(
-                    {
-                        "default": TAG_Compound(
-                            {
-                                "block_palette": TAG_List(TAG_Compound, newPalette),
-                                "block_position_data": TAG_Compound(
-                                    block_position_data
-                                ),
-                            }
-                        )
-                    }
-                ),
-            }
-        ),
-    }
-
-    return NBTFile(value=newStructure), size * 8
+    return build_v1_structure(
+        oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []
+    )
 def banner_pattern(pattern):
     match pattern:
         case "minecraft:square_bottom_left":
