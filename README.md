@@ -151,6 +151,17 @@ By default, `.nbt` files are deleted after they are converted. Set `delete_nbt_f
 }
 ```
 
+### Structure Format Version and Minecraft Version
+
+By default, structures are written in `.mcstructure` format version `2` (Minecraft Bedrock 26.50+) with `structure_version` set to `"1.26.70.26"` (`major.minor.patch.revision`). To target older Bedrock versions (such as 26.40 or earlier), set `format_version` to `1` and optionally override `structure_version`:
+
+```jsonc
+{
+  "format_version": 1,
+  "structure_version": "1.26.40.08",
+}
+```
+
 ## Contributing
 
 We welcome contributions to keep this converter up-to-date and efficient. For inquiries or to collaborate:
