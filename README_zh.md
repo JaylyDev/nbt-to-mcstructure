@@ -151,6 +151,17 @@
 }
 ```
 
+### 结构格式版本与 Minecraft 版本
+
+默认情况下，结构文件会以 `.mcstructure` 格式版本 `2`（Minecraft 基岩版 26.50+）输出，并将 `structure_version` 设置为 `"1.26.70.26"`（`major.minor.patch.revision` 格式）。如需兼容旧版基岩版（如 26.40 及更早版本），可将 `format_version` 设为 `1`，并按需调整 `structure_version`：
+
+```jsonc
+{
+  "format_version": 1,
+  "structure_version": "1.26.40.08",
+}
+```
+
 ## 贡献
 
 我们欢迎贡献，以保持这个转换器的更新和高效。如有疑问或想合作，请联系：

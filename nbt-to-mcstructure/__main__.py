@@ -3,13 +3,13 @@ import pathlib
 import gzip
 import pynbt
 from time import time
-from java_structures import javaToBedrock, config
+from java_structures import DEFAULT_FORMAT_VERSION, MC_VERSION, javaToBedrock, config
 from os import listdir, makedirs, remove
 from os.path import isfile, join, isdir
 import threading
 import json
 import re
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 structurePath = config['structures_path']
 settings_path = config['settings_path']
@@ -23,6 +23,8 @@ class Settings(TypedDict):
     """Contents of settings.json."""
     block_mapping: NotRequired[list[BlockMappingEntry]]
     delete_nbt_files: NotRequired[bool]
+    format_version: NotRequired[Literal[1, 2]]
+    structure_version: NotRequired[str]
 
 def get_block_mapping(structure_id: str, settings: Settings) -> dict[str, str]:
     for entry in settings.get("block_mapping", []):
@@ -53,8 +55,12 @@ def convert(file: str, settings: Settings):
 
     # Get custom mapping
     block_mapping = get_block_mapping(structure_id, settings)
+    format_version = settings.get("format_version", DEFAULT_FORMAT_VERSION)
+    structure_version = settings.get("structure_version", MC_VERSION)
 
-    mcstructure, size = javaToBedrock(nbt, structure_id, block_mapping)
+    mcstructure, size = javaToBedrock(
+        nbt, structure_id, block_mapping, format_version, structure_version
+    )
     startTime = time()
 
     with open(mcstructureFile, 'wb') as io:
