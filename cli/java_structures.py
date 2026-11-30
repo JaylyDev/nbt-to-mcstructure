@@ -14,6 +14,7 @@ from pynbt import (
 )
 from progress_bar import track
 from structure_v1 import build_structure as build_v1_structure
+from structure_v2 import build_structure as build_v2_structure
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -42,6 +43,7 @@ with open(blockstates_path, "r") as f:
     blockstates = json.load(f)
 
 MC_VERSION = "1.21.70.03"
+DEFAULT_FORMAT_VERSION = 2
 
 def getItems(items):
     itemsList = []
@@ -178,7 +180,15 @@ def getBlockObject(dynamicblockid: str, format="bedrock"):
                 print(f"Warning: State name {statename} with value {statevalue} is not a valid state for {baseidentifier}. Valid values: {validValues}.")
         return object
 
-def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
+def javaToBedrock(
+    structure: NBTFile,
+    structure_id: str,
+    block_mapping: dict,
+    format_version: int = DEFAULT_FORMAT_VERSION,
+):
+    if isinstance(format_version, bool) or format_version not in (1, 2):
+        raise ValueError(f"Unsupported format_version '{format_version}': expected 1 or 2.")
+
     blocks: TAG_List = structure["blocks"].value
     palette: TAG_List = structure["palette"].value
     oldsize: TAG_List = structure["size"].value
@@ -558,8 +568,17 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
                 case _:
                     continue
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
-    return build_v1_structure(
-        oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []
+    if format_version == 1:
+        return build_v1_structure(
+            oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []
+        )
+    return build_v2_structure(
+        oldsize,
+        newBlocks,
+        newBlocks2 if applyWaterloggedBlock else None,
+        newPalette,
+        block_position_data,
+        [],
     )
 def banner_pattern(pattern):
     match pattern:
