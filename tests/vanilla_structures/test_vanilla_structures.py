@@ -3,6 +3,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from pynbt import NBTFile, TAG_Int_Array
+
 ROOT = Path(__file__).parents[2]
 
 
@@ -14,4 +16,11 @@ def test_vanilla_structures(cli_dir: Path):
     subprocess.run([sys.executable, ROOT / "cli" / "__main__.py"], cwd=cli_dir, check=True)
 
     for nbt_file in nbt_files:
-        assert nbt_file.with_suffix(".mcstructure").is_file()
+        mcstructure_path = nbt_file.with_suffix(".mcstructure")
+        assert mcstructure_path.is_file()
+        with open(mcstructure_path, "rb") as handle:
+            mcstruct = NBTFile(handle, little_endian=True)
+        assert mcstruct["format_version"].value == 2
+        block_indices = mcstruct["structure"]["block_indices"]
+        assert block_indices.type_ is TAG_Int_Array
+        assert len(block_indices) in (1, 2)
