@@ -1,0 +1,57 @@
+name: Test Vanilla Mappings
+
+on:
+  push:
+    paths:
+      - "vanilla-mappings/**"
+      - ".github/workflows/test-mappings.yml"
+  pull_request:
+    paths:
+      - "vanilla-mappings/**"
+      - ".github/workflows/test-mappings.yml"
+  workflow_dispatch:
+
+jobs:
+  test_mappings:
+    strategy:
+      fail-fast: false
+      matrix:
+        cfg:
+          - os: ubuntu-latest
+            preset: default
+            binary: ./vanilla-mappings/build/default/vanilla-mappings
+          - os: macos-latest
+            preset: default
+            binary: ./vanilla-mappings/build/default/vanilla-mappings
+          - os: windows-latest
+            preset: msvc
+            binary: ./vanilla-mappings/build/msvc/Release/vanilla-mappings.exe
+    runs-on: ${{ matrix.cfg.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Setup MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Run CMake workflow preset
+        working-directory: vanilla-mappings
+        run: cmake --workflow --preset ${{ matrix.cfg.preset }}
+
+      - name: Run generator and verify blocksJ2B.json
+        shell: bash
+        run: |
+          ${{ matrix.cfg.binary }}
+          git diff --exit-code cli/data/blocksJ2B.json nbt-to-mcstructure/blocksJ2B.json
