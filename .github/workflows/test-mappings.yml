@@ -19,13 +19,13 @@ jobs:
         cfg:
           - os: ubuntu-latest
             preset: default
-            binary: ./vanilla-mappings/build/default/vanilla-mappings
+            binary: ./vanilla-mappings/out/build/default/vanilla-mappings
           - os: macos-latest
             preset: default
-            binary: ./vanilla-mappings/build/default/vanilla-mappings
+            binary: ./vanilla-mappings/out/build/default/vanilla-mappings
           - os: windows-latest
-            preset: msvc
-            binary: ./vanilla-mappings/build/msvc/Release/vanilla-mappings.exe
+            preset: x64-release
+            binary: ./vanilla-mappings/out/build/x64-release/vanilla-mappings.exe
     runs-on: ${{ matrix.cfg.os }}
     steps:
       - uses: actions/checkout@v7

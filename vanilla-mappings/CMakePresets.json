@@ -7,45 +7,96 @@
   },
   "configurePresets": [
     {
-      "name": "base",
+      "name": "windows-base",
       "hidden": true,
-      "binaryDir": "${sourceDir}/build/${presetName}"
-    },
-    {
-      "name": "default",
-      "inherits": "base",
       "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "installDir": "${sourceDir}/out/install/${presetName}",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
-      }
-    },
-    {
-      "name": "debug",
-      "inherits": "base",
-      "generator": "Ninja",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
-    },
-    {
-      "name": "msvc",
-      "inherits": "base",
-      "generator": "Ninja Multi-Config",
-      "architecture": {
-        "value": "x64",
-        "strategy": "external"
-      },
-      "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "cl"
+        "CMAKE_CXX_COMPILER": "cl.exe"
       },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "x64-debug",
+      "displayName": "x64 Debug",
+      "inherits": "windows-base",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "x64-release",
+      "displayName": "x64 Release",
+      "inherits": "x64-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "x86-debug",
+      "displayName": "x86 Debug",
+      "inherits": "windows-base",
+      "architecture": {
+        "value": "x86",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "x86-release",
+      "displayName": "x86 Release",
+      "inherits": "x86-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "Default Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "installDir": "${sourceDir}/out/install/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Default Debug (Ninja)",
+      "inherits": "default",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     }
   ],
   "buildPresets": [
+    {
+      "name": "x64-debug",
+      "configurePreset": "x64-debug"
+    },
+    {
+      "name": "x64-release",
+      "configurePreset": "x64-release"
+    },
+    {
+      "name": "x86-debug",
+      "configurePreset": "x86-debug"
+    },
+    {
+      "name": "x86-release",
+      "configurePreset": "x86-release"
+    },
     {
       "name": "default",
       "configurePreset": "default"
@@ -53,17 +104,12 @@
     {
       "name": "debug",
       "configurePreset": "debug"
-    },
-    {
-      "name": "msvc",
-      "configurePreset": "msvc",
-      "configuration": "Release"
     }
   ],
   "testPresets": [
     {
-      "name": "default",
-      "configurePreset": "default",
+      "name": "x64-debug",
+      "configurePreset": "x64-debug",
       "output": {
         "outputOnFailure": true
       },
@@ -72,9 +118,18 @@
       }
     },
     {
-      "name": "msvc",
-      "configurePreset": "msvc",
-      "configuration": "Release",
+      "name": "x64-release",
+      "configurePreset": "x64-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "default",
+      "configurePreset": "default",
       "output": {
         "outputOnFailure": true
       },
@@ -85,6 +140,40 @@
   ],
   "workflowPresets": [
     {
+      "name": "x64-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "x64-release"
+        },
+        {
+          "type": "build",
+          "name": "x64-release"
+        },
+        {
+          "type": "test",
+          "name": "x64-release"
+        }
+      ]
+    },
+    {
+      "name": "x64-debug",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "x64-debug"
+        },
+        {
+          "type": "build",
+          "name": "x64-debug"
+        },
+        {
+          "type": "test",
+          "name": "x64-debug"
+        }
+      ]
+    },
+    {
       "name": "default",
       "steps": [
         {
@@ -98,23 +187,6 @@
         {
           "type": "test",
           "name": "default"
-        }
-      ]
-    },
-    {
-      "name": "msvc",
-      "steps": [
-        {
-          "type": "configure",
-          "name": "msvc"
-        },
-        {
-          "type": "build",
-          "name": "msvc"
-        },
-        {
-          "type": "test",
-          "name": "msvc"
         }
       ]
     }
