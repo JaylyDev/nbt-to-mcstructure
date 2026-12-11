@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 from pynbt import NBTFile, TAG_Int_Array
+from structure_v2 import decompress_structure
 
 ROOT = Path(__file__).parents[2]
 
@@ -21,6 +22,8 @@ def test_vanilla_structures(cli_dir: Path):
         with open(mcstructure_path, "rb") as handle:
             mcstruct = NBTFile(handle, little_endian=True)
         assert mcstruct["format_version"].value == 2
+        assert mcstruct["compression"].value == 1
+        decompress_structure(mcstruct)
         block_indices = mcstruct["structure"]["block_indices"]
         assert block_indices.type_ is TAG_Int_Array
         assert len(block_indices) in (1, 2)

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from java_structures import getStructureBlockIndex, javaToBedrock
 from pynbt import NBTFile, TAG_Compound, TAG_Int, TAG_Int_Array, TAG_List, TAG_String
+from structure_v2 import decompress_structure
 
 ROOT = Path(__file__).parents[2]
 SAMPLE_NAMES = [
@@ -20,7 +21,9 @@ SAMPLE_NAMES = [
 
 def load_mcstructure(path: Path) -> NBTFile:
     with open(path, "rb") as handle:
-        return NBTFile(handle, little_endian=True)
+        mcstruct = NBTFile(handle, little_endian=True)
+    decompress_structure(mcstruct)
+    return mcstruct
 
 
 def layer_values(mcstruct: NBTFile, layer: int) -> list[int]:
@@ -57,6 +60,12 @@ def test_structure_format_matches_mc_generated_samples(cli_dir: Path, format_ver
         expected = load_mcstructure(expected_dir / f"{name}.mcstructure")
 
         assert actual["format_version"].value == expected["format_version"].value == format_version, name
+        if format_version == 2:
+            # CLI output is zlib-compressed by default; MC-generated fixtures are not.
+            assert actual["compression"].value == 1, name
+            assert expected["compression"].value == 0, name
+        else:
+            assert "compression" not in actual, name
         assert [t.value for t in actual["size"]] == [t.value for t in expected["size"]], name
         assert actual["structure"]["block_indices"].type_ is expected["structure"]["block_indices"].type_, name
         assert len(actual["structure"]["block_indices"]) == len(expected["structure"]["block_indices"]), name
@@ -103,6 +112,7 @@ def test_unknown_block_falls_back_to_air(format_version: int):
         }
     )
     converted, _ = javaToBedrock(nbt, "unknown", {}, format_version=format_version)
+    decompress_structure(converted)
     palette = converted["structure"]["palette"]["default"]["block_palette"]
     assert palette[0]["name"].value == "minecraft:air"
 

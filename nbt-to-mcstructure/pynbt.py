@@ -146,7 +146,7 @@ class BaseTag(object):
             write('i{0}q'.format(length), length, *self.value)
         elif isinstance(self, TAG_Byte_Array):
             write('i', len(self.value))
-            write.dst.write(bytes(self.value))
+            write.callback(bytes(self.value))
         elif isinstance(self, TAG_Byte):
             write('b', self.value)
         elif isinstance(self, TAG_Short):
