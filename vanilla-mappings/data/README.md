@@ -7,5 +7,5 @@ Source:
 
 Version:
 
-- Bedrock: v1.21.50
-- Java: v1.21.4
+- Bedrock: v1.26.70.3
+- Java: v26.4
