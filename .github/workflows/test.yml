@@ -9,13 +9,16 @@ on:
 jobs:
   test_cli:
     runs-on: ubuntu-latest
-    name: CLI
+    name: CLI Python ${{ matrix.python-version }}
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v3
 
       - uses: actions/setup-python@v4
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: "pip" # caching pip dependencies
 
       - name: Install dependencies
@@ -30,7 +33,7 @@ jobs:
     name: Regolith Filter
     strategy:
       matrix:
-        regolith-version: ['1.7.0']
+        regolith-version: ['1.7.0', '1.8.0', '1.9.0']
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v1
