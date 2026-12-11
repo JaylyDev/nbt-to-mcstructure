@@ -33,14 +33,14 @@ public:
         states.open_bit = properties.open == "true";
         states.upside_down_bit = properties.half == "top";
 
-        if (properties.facing == "north") {
-            states.direction = 2;
-        } else if (properties.facing == "south") {
+        if (properties.facing == "east") {
             states.direction = 0;
-        } else if (properties.facing == "east") {
-            states.direction = 3;
         } else if (properties.facing == "west") {
             states.direction = 1;
+        } else if (properties.facing == "south") {
+            states.direction = 2;
+        } else if (properties.facing == "north") {
+            states.direction = 3;
         }
 
         if (id == "minecraft:oak_trapdoor") {

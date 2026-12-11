@@ -22,6 +22,8 @@
 #include "BlockTypeConverters/Shelf.hpp"
 #include "BlockTypeConverters/Stairs.hpp"
 #include "BlockTypeConverters/SulfurSpike.hpp"
+#include "BlockTypeConverters/Trapdoor.hpp"
+#include "BlockTypeConverters/WallBanner.hpp"
 #include "BlockTypeConverters/WeatheringCopperTrapdoor.hpp"
 #include "Data/MinecraftBlocks.hpp"
 #include "Types/IntRange.hpp"
@@ -168,6 +170,21 @@ void testPortedConverters() {
     expectProp<bool>(chorus, "minecraft:connection_up", true);
     expectProp<bool>(chorus, "minecraft:connection_south", false);
 
+    const TrapdoorTypeConverter oakTrapdoor;
+    const BedrockBlock oakTrap = oakTrapdoor.convert(
+        "minecraft:oak_trapdoor",
+        {{"facing", "north"}, {"half", "top"}, {"open", "true"}}
+    );
+    check(oakTrap.name == "minecraft:trapdoor", "oak_trapdoor -> trapdoor");
+    expectProp<int>(oakTrap, "direction", 3);
+    expectProp<bool>(oakTrap, "upside_down_bit", true);
+    expectProp<bool>(oakTrap, "open_bit", true);
+
+    const WallBannerTypeConverter wallBanner;
+    const BedrockBlock redBanner = wallBanner.convert("minecraft:red_wall_banner", {{"facing", "north"}});
+    check(redBanner.name == "minecraft:wall_banner", "red_wall_banner -> wall_banner");
+    expectProp<int>(redBanner, "facing_direction", 2);
+
     const BedrockBlock soulFire = empty.convert("minecraft:soul_fire", {});
     check(soulFire.name == "minecraft:soul_fire", "empty soul_fire");
     expectProp<int>(soulFire, "age", 0);
@@ -219,7 +236,7 @@ void testJava264Converters() {
         "minecraft:copper_trapdoor",
         {{"facing", "east"}, {"half", "top"}, {"open", "true"}}
     );
-    expectProp<int>(trap, "direction", 3);
+    expectProp<int>(trap, "direction", 0);
     expectProp<bool>(trap, "upside_down_bit", true);
     expectProp<bool>(trap, "open_bit", true);
 
