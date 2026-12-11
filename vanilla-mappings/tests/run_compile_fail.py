@@ -15,13 +15,21 @@ NEGATIVE_CASES = [
 ]
 
 
-def build_compile_cmd(compiler: str, include_dirs: list[str], source: Path) -> list[str]:
+def build_compile_cmd(
+    compiler: str,
+    include_dirs: list[str],
+    source: Path,
+    sysroot: str = "",
+) -> list[str]:
     if Path(compiler).stem.lower() == "cl":
         flags = ["/nologo", "/std:c++latest", "/EHsc", "/Zs"]
         includes = [f"/I{d}" for d in include_dirs]
         return [compiler, *flags, *includes, str(source)]
+    flags = ["-std=c++23", "-fsyntax-only"]
+    if sysroot:
+        flags.extend(["-isysroot", sysroot])
     includes = [f"-I{d}" for d in include_dirs]
-    return [compiler, "-std=c++23", "-fsyntax-only", *includes, str(source)]
+    return [compiler, *flags, *includes, str(source)]
 
 
 def main() -> int:
@@ -29,6 +37,7 @@ def main() -> int:
     parser.add_argument("--compiler", required=True)
     parser.add_argument("--include-dir", action="append", default=[])
     parser.add_argument("--test-dir", required=True)
+    parser.add_argument("--sysroot", default="")
     args = parser.parse_args()
 
     test_dir = Path(args.test_dir)
@@ -36,7 +45,7 @@ def main() -> int:
 
     pos_path = test_dir / POSITIVE_CASE
     pos_res = subprocess.run(
-        build_compile_cmd(args.compiler, args.include_dir, pos_path),
+        build_compile_cmd(args.compiler, args.include_dir, pos_path, args.sysroot),
         capture_output=True,
         text=True,
     )
@@ -50,7 +59,7 @@ def main() -> int:
     for name in NEGATIVE_CASES:
         neg_path = test_dir / name
         res = subprocess.run(
-            build_compile_cmd(args.compiler, args.include_dir, neg_path),
+            build_compile_cmd(args.compiler, args.include_dir, neg_path, args.sysroot),
             capture_output=True,
             text=True,
         )
@@ -58,7 +67,11 @@ def main() -> int:
         if res.returncode == 0:
             print(f"FAIL [negative] {name} unexpectedly compiled")
             failures += 1
-        elif "No such file or directory" in output or "Cannot open include file" in output:
+        elif (
+            "No such file or directory" in output
+            or "Cannot open include file" in output
+            or "file not found" in output
+        ):
             print(f"FAIL [negative] {name} failed due to missing include:")
             print(output)
             failures += 1
