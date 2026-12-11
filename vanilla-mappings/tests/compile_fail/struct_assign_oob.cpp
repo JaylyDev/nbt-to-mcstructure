@@ -1,4 +1,4 @@
-#include "Data/VanillaData.hpp"
+#include "Data/VanillaData.h"
 
 int main() {
     RailStates s{};

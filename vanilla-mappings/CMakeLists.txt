@@ -13,9 +13,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+file(GLOB CONVERTER_SOURCES CONFIGURE_DEPENDS "src/BlockTypeConverters/*.cpp")
+
 add_library(vanilla-mappings-lib STATIC
     src/Data/MinecraftBlocks.cpp
-    src/BlockTypeConverters/BaseClass.cpp
+    src/Data/JavaBlockTypes.cpp
+    ${CONVERTER_SOURCES}
+)
+target_precompile_headers(vanilla-mappings-lib PRIVATE
+    src/Data/VanillaData.h
 )
 target_include_directories(vanilla-mappings-lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src

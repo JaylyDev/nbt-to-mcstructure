@@ -1,4 +1,4 @@
-#include "Types/IntRange.hpp"
+#include "Types/IntRange.h"
 
 int main() {
     int v = 5;

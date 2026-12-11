@@ -1,4 +1,4 @@
-#include "Types/IntRange.hpp"
+#include "Types/IntRange.h"
 
 int main() {
     IntRange<0, 9> a = 0;
