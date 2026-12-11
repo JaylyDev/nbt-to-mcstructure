@@ -22,6 +22,7 @@ class BlockMappingEntry(TypedDict):
 class Settings(TypedDict):
     """Contents of settings.json."""
     block_mapping: NotRequired[list[BlockMappingEntry]]
+    compression: NotRequired[bool]
     delete_nbt_files: NotRequired[bool]
     format_version: NotRequired[Literal[1, 2]]
     structure_version: NotRequired[str]
@@ -57,9 +58,10 @@ def convert(file: str, settings: Settings):
     block_mapping = get_block_mapping(structure_id, settings)
     format_version = settings.get("format_version", DEFAULT_FORMAT_VERSION)
     structure_version = settings.get("structure_version", MC_VERSION)
+    compression = settings.get("compression", True)
 
     mcstructure, size = javaToBedrock(
-        nbt, structure_id, block_mapping, format_version, structure_version
+        nbt, structure_id, block_mapping, format_version, structure_version, compression
     )
     startTime = time()
 

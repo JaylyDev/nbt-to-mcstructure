@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from pynbt import NBTFile, TAG_Compound
+from structure_v2 import decompress_structure
 
 ROOT = Path(__file__).parents[2]
 # Fields that depend on where and when the sample was saved in a world, or on Bedrock-only settings
@@ -14,7 +15,9 @@ def read_command_block(path: Path) -> tuple[TAG_Compound, TAG_Compound]:
     @param path The .mcstructure file
     @returns The palette entry and the block entity data"""
     with open(path, "rb") as io:
-        palette = NBTFile(io, little_endian=True)["structure"]["palette"]["default"]
+        mcstruct = NBTFile(io, little_endian=True)
+    decompress_structure(mcstruct)
+    palette = mcstruct["structure"]["palette"]["default"]
     return palette["block_palette"][0], palette["block_position_data"]["0"]["block_entity_data"]
 
 

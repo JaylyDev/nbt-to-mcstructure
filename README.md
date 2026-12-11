@@ -162,6 +162,16 @@ By default, structures are written in `.mcstructure` format version `2` (Minecra
 }
 ```
 
+### Structure Compression
+
+`.mcstructure` format version `2` files store the structure data zlib-compressed by default to reduce file size. This only applies to format version `2`; version `1` is always written uncompressed. Set `compression` to `false` to disable compression:
+
+```jsonc
+{
+  "compression": false,
+}
+```
+
 ## Contributing
 
 We welcome contributions to keep this converter up-to-date and efficient. For inquiries or to collaborate:
