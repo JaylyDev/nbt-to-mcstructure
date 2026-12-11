@@ -35,3 +35,22 @@ target_link_libraries(vanilla-mappings PRIVATE
 )
 
 enable_testing()
+
+add_executable(vanilla-mappings-tests
+    tests/test_main.cpp
+)
+target_link_libraries(vanilla-mappings-tests PRIVATE
+    vanilla-mappings-lib
+)
+add_test(NAME vanilla-mappings-tests COMMAND vanilla-mappings-tests)
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(
+    NAME compile-fail-tests
+    COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_compile_fail.py
+        --compiler ${CMAKE_CXX_COMPILER}
+        --include-dir ${CMAKE_CURRENT_SOURCE_DIR}/src
+        --include-dir ${nlohmann_json_SOURCE_DIR}/include
+        --test-dir ${CMAKE_CURRENT_SOURCE_DIR}/tests/compile_fail
+)
