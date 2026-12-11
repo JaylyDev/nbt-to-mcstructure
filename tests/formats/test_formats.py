@@ -209,17 +209,20 @@ def test_v2_compression_roundtrip_preserves_structure():
     compressed, comp_est = build_v2_structure(size, block_indices, extra_block_indices, palette, {}, entities)
     plain, plain_est = build_v2_structure(size, block_indices, extra_block_indices, palette, {}, entities, compression=False)
 
-    assert compressed["compression"].value == 1
-    assert isinstance(compressed["structure"], TAG_Byte_Array)
-    assert plain["compression"].value == 0
-    assert isinstance(plain["structure"], TAG_Compound)
-    # The compressed estimate is the real payload size; the plain one stays the voxel heuristic.
-    assert comp_est == len(bytes(compressed["structure"].value))
+    assert comp_est == len(compressed["structure"].value)
     assert plain_est == len(block_indices) * 4 * 2
 
-    decompress_structure(compressed)
-    assert isinstance(compressed["structure"], NBTFile)
-    structure = compressed["structure"]
+    loaded_compressed = roundtrip_nbt(compressed)
+    loaded_plain = roundtrip_nbt(plain)
+
+    assert loaded_compressed["compression"].value == 1
+    assert isinstance(loaded_compressed["structure"], TAG_Byte_Array)
+    assert loaded_plain["compression"].value == 0
+    assert type(loaded_plain["structure"]) is TAG_Compound
+
+    decompress_structure(loaded_compressed)
+    assert type(loaded_compressed["structure"]) is TAG_Compound
+    structure = loaded_compressed["structure"]
     assert [list(layer.value) for layer in structure["block_indices"]] == [block_indices, extra_block_indices]
     assert structure["palette"]["default"]["block_palette"][0]["name"].value == "minecraft:stone"
     assert structure["entities"][0]["identifier"].value == "minecraft:pig"
@@ -275,14 +278,17 @@ def test_v1_output_has_no_compression_tag():
 
 def test_decompress_structure_leaves_uncompressed_roots_unchanged():
     # MC-generated v2 fixtures carry compression: 0 with a plain structure compound.
-    fixture = load_mcstructure(EXPECTED_DIR / "v2" / "plain_blocks.mcstructure")
+    with open(EXPECTED_DIR / "v2" / "plain_blocks.mcstructure", "rb") as handle:
+        fixture = NBTFile(handle, little_endian=True)
+    original = fixture["structure"]
+    decompress_structure(fixture)
     assert fixture["compression"].value == 0
-    assert isinstance(fixture["structure"], TAG_Compound)
+    assert fixture["structure"] is original
 
     # Roots without a compression tag at all also load as uncompressed.
     legacy = NBTFile(value={"format_version": TAG_Int(2), "structure": TAG_Compound({"x": TAG_Int(1)})})
     decompress_structure(legacy)
-    assert isinstance(legacy["structure"], TAG_Compound)
+    assert type(legacy["structure"]) is TAG_Compound
     assert legacy["structure"]["x"].value == 1
 
 
@@ -295,7 +301,8 @@ def test_cli_compression_false_writes_uncompressed_structure(tmp_path: Path):
 
     subprocess.run([sys.executable, ROOT / "cli" / "__main__.py"], cwd=tmp_path, check=True)
 
-    loaded = load_mcstructure(struct_dir / "plain_blocks.mcstructure")
+    with open(struct_dir / "plain_blocks.mcstructure", "rb") as handle:
+        loaded = NBTFile(handle, little_endian=True)
     assert loaded["compression"].value == 0
-    assert isinstance(loaded["structure"], TAG_Compound)
+    assert type(loaded["structure"]) is TAG_Compound
     assert isinstance(loaded["structure"]["block_indices"], TAG_List)

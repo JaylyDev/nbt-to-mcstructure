@@ -4,17 +4,6 @@ import zlib
 from pynbt import NBTFile, TAG_Byte_Array, TAG_Compound, TAG_Int, TAG_Int_Array, TAG_List
 
 FORMAT_VERSION = 2
-# Value of the root "compression" tag when the "structure" tag is zlib data.
-ZLIB_COMPRESSION = 1
-
-
-def _serialize_structure(structure: TAG_Compound) -> bytes:
-    """Serializes a compound as a little-endian NBT document with an empty root name.
-    @param structure The compound to serialize.
-    @returns The serialized NBT bytes, starting with the TAG_Compound tag byte."""
-    buf = io.BytesIO()
-    NBTFile(value=structure.value, name="").save(buf.write, True)
-    return buf.getvalue()
 
 
 def build_structure(
@@ -40,39 +29,36 @@ def build_structure(
     if extra_block_indices is not None:
         layers.append(TAG_Int_Array(extra_block_indices))
 
-    structure = TAG_Compound(
-        {
-            "block_indices": TAG_List(TAG_Int_Array, layers),
-            "entities": TAG_List(TAG_Compound, entities),
-            "palette": TAG_Compound(
-                {
-                    "default": TAG_Compound(
-                        {
-                            "block_palette": TAG_List(TAG_Compound, block_palette),
-                            "block_position_data": TAG_Compound(
-                                block_position_data
-                            ),
-                        }
-                    )
-                }
-            ),
-        }
-    )
+    structure_data = {
+        "block_indices": TAG_List(TAG_Int_Array, layers),
+        "entities": TAG_List(TAG_Compound, entities),
+        "palette": TAG_Compound(
+            {
+                "default": TAG_Compound(
+                    {
+                        "block_palette": TAG_List(TAG_Compound, block_palette),
+                        "block_position_data": TAG_Compound(
+                            block_position_data
+                        ),
+                    }
+                )
+            }
+        ),
+    }
 
     if compression:
-        # The whole structure compound is serialized as NBT and stored as a
-        # zlib-compressed byte array (Minecraft Bedrock 26.60+).
-        compressed = zlib.compress(_serialize_structure(structure))
-        structure_tag = TAG_Byte_Array(bytearray(compressed))
-        compression_tag = TAG_Int(ZLIB_COMPRESSION)
+        # Bedrock 26.60+ stores the serialized structure compound as a zlib byte array.
+        buf = io.BytesIO()
+        NBTFile(value=structure_data).save(buf.write, True)
+        compressed = zlib.compress(buf.getvalue())
+        structure_tag = TAG_Byte_Array(compressed)
         estimated_size = len(compressed)
     else:
-        structure_tag = structure
-        compression_tag = TAG_Int(0)
+        structure_tag = TAG_Compound(structure_data)
         estimated_size = len(block_indices) * 4 * len(layers)
 
     root = {
-        "compression": compression_tag,
+        "compression": TAG_Int(1 if compression else 0),
         "format_version": TAG_Int(FORMAT_VERSION),
         "size": TAG_List(TAG_Int, size),
         "structure_world_origin": TAG_List(TAG_Int, [0, 0, 0]),
@@ -82,11 +68,10 @@ def build_structure(
 
 
 def decompress_structure(mcstruct: NBTFile) -> None:
-    """Parses the zlib-compressed "structure" tag of a .mcstructure root tag in place.
-    Root tags whose "structure" tag is already a compound (uncompressed) are left unchanged.
+    """Decompress the zlib "structure" tag of a v2 .mcstructure root in place.
     @param mcstruct Root NBTFile of a format version 2 .mcstructure document.
     """
     structure = mcstruct.get("structure")
     if isinstance(structure, TAG_Byte_Array):
         raw = zlib.decompress(bytes(structure.value))
-        mcstruct["structure"] = NBTFile(io.BytesIO(raw), little_endian=True)
+        mcstruct["structure"] = TAG_Compound(NBTFile(io.BytesIO(raw), little_endian=True))
