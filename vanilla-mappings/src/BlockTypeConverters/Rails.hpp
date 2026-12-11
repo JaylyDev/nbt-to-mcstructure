@@ -7,11 +7,13 @@
 struct JavaRailProperties {
     std::string shape;
     std::string waterlogged;
+    std::string powered = "false";
 
     static JavaRailProperties fromMap(const JavaPropertiesMap& props) {
         return {
             getProp(props, "shape"),
             getProp(props, "waterlogged", "false"),
+            getProp(props, "powered", "false"),
         };
     }
 };
@@ -69,7 +71,22 @@ public:
         }
 
         if (id == "minecraft:powered_rail") {
-            return toBedrockBlock("minecraft:golden_rail", states);
+            BedrockPoweredRailProperties poweredStates{};
+            poweredStates.rail_data_bit = properties.powered == "true";
+            poweredStates.rail_direction = states.rail_direction;
+            return toBedrockBlock("minecraft:golden_rail", poweredStates);
+        }
+        if (id == "minecraft:activator_rail") {
+            ActivatorRailStates activatorStates{};
+            activatorStates.rail_data_bit = properties.powered == "true";
+            activatorStates.rail_direction = states.rail_direction;
+            return toBedrockBlock(id, activatorStates);
+        }
+        if (id == "minecraft:detector_rail") {
+            BedrockDetectorRailProperties detectorStates{};
+            detectorStates.rail_data_bit = properties.powered == "true";
+            detectorStates.rail_direction = states.rail_direction;
+            return toBedrockBlock(id, detectorStates);
         }
         return toBedrockBlock(id, states);
     }
