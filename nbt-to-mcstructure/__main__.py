@@ -3,22 +3,31 @@ import pathlib
 import gzip
 import pynbt
 from time import time
-from java_structures import javaToBedrock
+from java_structures import DEFAULT_FORMAT_VERSION, MC_VERSION, javaToBedrock, config
 from os import listdir, makedirs, remove
 from os.path import isfile, join, isdir
 import threading
 import json
 import re
+from typing import Literal, NotRequired, TypedDict
 
-structurePath = 'BP/structures'  # Path of structures
-settings_path = './data/nbt-to-mcstructure/settings.json'
+structurePath = config['structures_path']
+settings_path = config['settings_path']
 
-# Load settings file
-with open(settings_path, "r") as f:
-    json_file = f.read()
-    settings = json.loads(json_file)
+class BlockMappingEntry(TypedDict):
+    """Block replacements for structures whose ID matches structure_id, which may contain * wildcards."""
+    structure_id: str
+    mapping: dict[str, str]
 
-def get_block_mapping(structure_id):
+class Settings(TypedDict):
+    """Contents of settings.json."""
+    block_mapping: NotRequired[list[BlockMappingEntry]]
+    compression: NotRequired[bool]
+    delete_nbt_files: NotRequired[bool]
+    format_version: NotRequired[Literal[1, 2]]
+    structure_version: NotRequired[str]
+
+def get_block_mapping(structure_id: str, settings: Settings) -> dict[str, str]:
     for entry in settings.get("block_mapping", []):
         pattern = entry["structure_id"]
         if "*" in pattern:
@@ -32,7 +41,7 @@ def get_block_mapping(structure_id):
 def get_structure_id(file_path: str) -> str:
     return pathlib.Path(file_path).stem
 
-def convert(file):
+def convert(file: str, settings: Settings):
     mcstructureFile = file.replace(pathlib.Path(file).suffix, '') + '.mcstructure'
     structure_id = get_structure_id(file)
     print(f"Converting '{file}' to '{mcstructureFile}' with structure ID '{structure_id}'")
@@ -46,9 +55,14 @@ def convert(file):
     print(f"Loaded {file} in {round((time() - startTime) * 1000, 2)} ms")
 
     # Get custom mapping
-    block_mapping = get_block_mapping(structure_id)
+    block_mapping = get_block_mapping(structure_id, settings)
+    format_version = settings.get("format_version", DEFAULT_FORMAT_VERSION)
+    structure_version = settings.get("structure_version", MC_VERSION)
+    compression = settings.get("compression", True)
 
-    mcstructure, size = javaToBedrock(nbt, structure_id, block_mapping)
+    mcstructure, size = javaToBedrock(
+        nbt, structure_id, block_mapping, format_version, structure_version, compression
+    )
     startTime = time()
 
     with open(mcstructureFile, 'wb') as io:
@@ -102,19 +116,28 @@ def get_nbtFiles(dirpath: str) -> list[str]:
 ## MAIN
 ## -----------
 def main():
+    # Load settings file
+    settings: Settings = {}
+    if isfile(settings_path):
+        f = open(settings_path, "r")
+        json_file = f.read()
+        settings = json.loads(json_file)
+    
+    # Convert structures
     makedirs(structurePath, exist_ok=True)
     nbtFiles = get_nbtFiles(structurePath)
     if len(nbtFiles) == 0:
         print(f"There are 0 .nbt files in '{structurePath}' folder.")
     else:
         for file in nbtFiles:
-            convert(file=file)
+            convert(file, settings)
 
         # Delete .nbt files after processing
-        for file in nbtFiles:
-            try:
-                remove(file)
-            except Exception as e:
-                print(f"Error deleting file {file}: {e}")
+        if settings.get("delete_nbt_files", True):
+            for file in nbtFiles:
+                try:
+                    remove(file)
+                except Exception as e:
+                    print(f"Error deleting file {file}: {e}")
 
 main()

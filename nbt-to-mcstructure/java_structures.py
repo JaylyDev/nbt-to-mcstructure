@@ -10,16 +10,24 @@ from pynbt import (
     TAG_Byte,
     TAG_Short,
     TAG_Float,
+    TAG_Long,
 )
 from progress_bar import track
+from structure_v1 import build_structure as build_v1_structure
+from structure_v2 import build_structure as build_v2_structure
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
+# config.json sits next to this script and differs between the CLI and the Regolith filter
+with open(os.path.join(script_dir, "config.json"), "r") as f:
+    config = json.load(f)
+data_dir = os.path.join(script_dir, config["data_path"])
+
 # Construct full paths to your files
-blocksj2b_path = os.path.join(script_dir, "blocksJ2B.json")
-bedsj2b_path = os.path.join(script_dir, "bedsJ2B.json")
-skullj2b_path = os.path.join(script_dir, "skullJ2B.json")
-blockstates_path = os.path.join(script_dir, "blockstates.json")
+blocksj2b_path = os.path.join(data_dir, "blocksJ2B.json")
+bedsj2b_path = os.path.join(data_dir, "bedsJ2B.json")
+skullj2b_path = os.path.join(data_dir, "skullJ2B.json")
+blockstates_path = os.path.join(data_dir, "blockstates.json")
 
 # Load JSON files
 with open(blocksj2b_path, "r") as f:
@@ -34,7 +42,8 @@ with open(skullj2b_path, "r") as f:
 with open(blockstates_path, "r") as f:
     blockstates = json.load(f)
 
-MC_VERSION = "1.21.70.03"
+MC_VERSION = "1.26.70.26"
+DEFAULT_FORMAT_VERSION = 2
 
 def getItems(items):
     itemsList = []
@@ -67,15 +76,27 @@ def createDefaultBlockEntity(block, id):
         }
     )
 
-def getHex(n):
-    output = hex(int(n))[2:]
-    if len(output) < 2:
-        output = "0" + output
-    return output
+def getCustomName(custom_name):
+    """Reads the plain text of a Java CustomName, stored as JSON text or an NBT text component.
+    @param custom_name Java CustomName tag.
+    """
+    if isinstance(custom_name, TAG_Compound):
+        return custom_name["text"].value if "text" in custom_name else ""
+    try:
+        text = json.loads(custom_name.value)
+    except json.JSONDecodeError:
+        return custom_name.value
+    if isinstance(text, dict):
+        return text.get("text", "")
+    return text if isinstance(text, str) else custom_name.value
 
 def getVersion(versionString: str) -> int:
-    version = versionString.split(".")
-    return eval(f"0x{''.join(map(getHex, version))}")
+    if not isinstance(versionString, str):
+        raise ValueError(f"Invalid structure_version '{versionString}': expected 'major.minor.patch.revision'.")
+    parts = [int(part) for part in versionString.split(".")]
+    if len(parts) != 4 or any(not 0 <= part <= 255 for part in parts):
+        raise ValueError(f"Invalid structure_version '{versionString}': expected 'major.minor.patch.revision' with values between 0 and 255.")
+    return (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]
 
 def getStructureBlockIndex(distY, distZ, x, y, z):
     return ((distY * distZ) * x) + ((distZ) * y) + z
@@ -111,7 +132,7 @@ def getDynamicBlockIdentifier(blockobject):
 
     return baseidentifier + "[" + ",".join(properties) + "]"
 
-def getBlockObject(dynamicblockid: str, format="bedrock"):
+def getBlockObject(dynamicblockid: str, format="bedrock", structure_version: str = MC_VERSION):
     baseidentifier = dynamicblockid.split("[")[0]
     properties = dynamicblockid.split("[")[1].replace("]", "") if "[" in dynamicblockid else ""
     if properties:
@@ -136,7 +157,7 @@ def getBlockObject(dynamicblockid: str, format="bedrock"):
         object = {
             "name": TAG_String(baseidentifier),
             "states": TAG_Compound({}),
-            "version": TAG_Int(getVersion(MC_VERSION)),
+            "version": TAG_Int(getVersion(structure_version)),
         }
 
         for statename in stateslist:
@@ -157,7 +178,18 @@ def getBlockObject(dynamicblockid: str, format="bedrock"):
                 print(f"Warning: State name {statename} with value {statevalue} is not a valid state for {baseidentifier}. Valid values: {validValues}.")
         return object
 
-def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
+def javaToBedrock(
+    structure: NBTFile,
+    structure_id: str,
+    block_mapping: dict,
+    format_version: int = DEFAULT_FORMAT_VERSION,
+    structure_version: str = MC_VERSION,
+    compression: bool = True,
+):
+    if isinstance(format_version, bool) or format_version not in (1, 2):
+        raise ValueError(f"Unsupported format_version '{format_version}': expected 1 or 2.")
+    getVersion(structure_version)
+
     blocks: TAG_List = structure["blocks"].value
     palette: TAG_List = structure["palette"].value
     oldsize: TAG_List = structure["size"].value
@@ -212,21 +244,21 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
         # Check for exact match in custom mapping (with brackets)
         if blockId in block_mapping:
             mapped_id = block_mapping[blockId]
-            newPalette.append(getBlockObject(mapped_id, "bedrock"))
+            newPalette.append(getBlockObject(mapped_id, "bedrock", structure_version))
         # Check for base identifier match in custom mapping (ignore brackets)
         elif baseBlockId in block_mapping:
             mapped_id = block_mapping[baseBlockId]
-            newPalette.append(getBlockObject(mapped_id, "bedrock"))
+            newPalette.append(getBlockObject(mapped_id, "bedrock", structure_version))
         # Fallback to default mapping
         elif blockId in blocksj2b:
             javaId = blocksj2b[blockId]
-            newPalette.append(getBlockObject(javaId, "bedrock"))
+            newPalette.append(getBlockObject(javaId, "bedrock", structure_version))
         # Fallback to air if no mapping found
         else:
-            newPalette.append(getBlockObject("minecraft:air[]", "bedrock"))
+            newPalette.append(getBlockObject("minecraft:air[]", "bedrock", structure_version))
 
     if applyWaterloggedBlock:
-        newPalette.append(getBlockObject("minecraft:water[liquid_depth=0]", "bedrock"))
+        newPalette.append(getBlockObject("minecraft:water[liquid_depth=0]", "bedrock", structure_version))
     print(f"Finished applying palette in {round((time() - startTime) * 1000, 2)} ms")
 
     startTime = time()
@@ -293,6 +325,43 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
                                     TAG_Compound, getItems(block["nbt"]["Items"])
                                 )
                             }
+                        )
+                    continue
+                case "minecraft:command_block" | "minecraft:repeating_command_block" | "minecraft:chain_command_block":
+                    nbt = block["nbt"]
+                    # Bedrock LPCommandMode: 0 impulse, 1 repeating, 2 chain
+                    command_mode = ["minecraft:command_block", "minecraft:repeating_command_block", "minecraft:chain_command_block"].index(newPalette[entry]["name"].value)
+                    auto = nbt["auto"].value if "auto" in nbt else 0
+                    conditional = newPalette[entry]["states"]["conditional_bit"].value
+                    custom_name = getCustomName(nbt["CustomName"]) if "CustomName" in nbt else ""
+                    block_position_data[str(index)] = createDefaultBlockEntity(
+                        block, "CommandBlock"
+                    )
+                    block_position_data[str(index)]["block_entity_data"].update(
+                        {
+                            "Command": TAG_String(nbt["Command"].value if "Command" in nbt else ""),
+                            "CustomName": TAG_String("" if custom_name == "@" else custom_name),
+                            "ExecuteOnFirstTick": TAG_Byte(1),
+                            "LPCommandMode": TAG_Int(command_mode),
+                            "LPCondionalMode": TAG_Byte(conditional),
+                            "LPRedstoneMode": TAG_Byte(1 - auto),
+                            "LastExecution": TAG_Long(0),
+                            "LastOutput": TAG_String(""),
+                            "LastOutputParams": TAG_List(TAG_String, []),
+                            "SuccessCount": TAG_Int(nbt["SuccessCount"].value if "SuccessCount" in nbt else 0),
+                            "TickDelay": TAG_Int(0),
+                            "TrackOutput": TAG_Byte(nbt["TrackOutput"].value if "TrackOutput" in nbt else 1),
+                            "Version": TAG_Int(46),
+                            "auto": TAG_Byte(auto),
+                            "conditionMet": TAG_Byte(nbt["conditionMet"].value if "conditionMet" in nbt else 0),
+                            "conditionalMode": TAG_Byte(conditional),
+                            "powered": TAG_Byte(nbt["powered"].value if "powered" in nbt else 0),
+                        }
+                    )
+                    # Bedrock only starts ticking a loaded command block when it has a scheduled tick
+                    if command_mode != 2 and auto == 1:
+                        block_position_data[str(index)]["tick_queue_data"] = TAG_List(
+                            TAG_Compound, [TAG_Compound({"tick_delay": TAG_Int(1)})]
                         )
                     continue
                 case "minecraft:comparator":
@@ -367,6 +436,16 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
                         }
                     )
                 case "minecraft:jigsaw":
+                    # NOTE: We intentionally DO NOT call checkEntry() here. Earlier in the loop we
+                    # stored the exact Java block reference for this linear index inside
+                    # original_blocks_by_index and retrieved it into the local variable `block`.
+                    # Re‑querying by palette state (old behaviour) returns the FIRST block sharing
+                    # that palette entry, producing duplicated / wrong source positions in logs and
+                    # incorrect NBT data assignment. Using the precise `block` preserves the unique
+                    # coordinates for every jigsaw.
+                    if block is None:
+                        # Extremely unlikely, but guard to avoid crashes and aid diagnostics.
+                        continue
                     block_position_data[str(index)] = createDefaultBlockEntity(
                         block, "JigsawBlock"
                     )
@@ -490,34 +569,19 @@ def javaToBedrock(structure: NBTFile, structure_id: str, block_mapping: dict):
                 case _:
                     continue
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
-    newStructure = {
-        "format_version": TAG_Int(1),
-        "size": TAG_List(TAG_Int, oldsize),
-        "structure_world_origin": TAG_List(TAG_Int, [0, 0, 0]),
-        "structure": TAG_Compound(
-            {
-                "block_indices": TAG_List(
-                    TAG_List,
-                    [TAG_List(TAG_Int, newBlocks), TAG_List(TAG_Int, newBlocks2)],
-                ),
-                "entities": TAG_List(TAG_Compound, []),
-                "palette": TAG_Compound(
-                    {
-                        "default": TAG_Compound(
-                            {
-                                "block_palette": TAG_List(TAG_Compound, newPalette),
-                                "block_position_data": TAG_Compound(
-                                    block_position_data
-                                ),
-                            }
-                        )
-                    }
-                ),
-            }
-        ),
-    }
-
-    return NBTFile(value=newStructure), size * 8
+    if format_version == 1:
+        return build_v1_structure(
+            oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []
+        )
+    return build_v2_structure(
+        oldsize,
+        newBlocks,
+        newBlocks2 if applyWaterloggedBlock else None,
+        newPalette,
+        block_position_data,
+        [],
+        compression,
+    )
 def banner_pattern(pattern):
     match pattern:
         case "minecraft:square_bottom_left":

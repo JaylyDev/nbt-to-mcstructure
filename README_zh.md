@@ -141,6 +141,37 @@
 
 这种方法可以节省空间，并简化涉及多个类似结构（如树木、房屋或城堡）的大型项目的配置。
 
+### 保留 `.nbt` 文件
+
+默认情况下，`.nbt` 文件在转换后会被删除。将 `delete_nbt_files` 设置为 `false` 即可保留它们：
+
+```jsonc
+{
+  "delete_nbt_files": false,
+}
+```
+
+### 结构格式版本与 Minecraft 版本
+
+默认情况下，结构文件会以 `.mcstructure` 格式版本 `2`（Minecraft 基岩版 26.50+）输出，并将 `structure_version` 设置为 `"1.26.70.26"`（`major.minor.patch.revision` 格式）。如需兼容旧版基岩版（如 26.40 及更早版本），可将 `format_version` 设为 `1`，并按需调整 `structure_version`：
+
+```jsonc
+{
+  "format_version": 1,
+  "structure_version": "1.26.40.08",
+}
+```
+
+### 结构压缩
+
+`.mcstructure` 格式版本 `2` 的文件默认使用 zlib 压缩存储结构数据，以减小文件体积。此选项仅适用于格式版本 `2`；版本 `1` 始终以未压缩方式写入。将 `compression` 设置为 `false` 即可禁用压缩：
+
+```jsonc
+{
+  "compression": false,
+}
+```
+
 ## 贡献
 
 我们欢迎贡献，以保持这个转换器的更新和高效。如有疑问或想合作，请联系：

@@ -141,6 +141,37 @@ You can use a wildcard to reduce redundancy:
 
 This approach saves space and simplifies configurations for large projects involving multiple similar structures, such as trees, houses, or castles.
 
+### Keeping `.nbt` Files
+
+By default, `.nbt` files are deleted after they are converted. Set `delete_nbt_files` to `false` to keep them:
+
+```jsonc
+{
+  "delete_nbt_files": false,
+}
+```
+
+### Structure Format Version and Minecraft Version
+
+By default, structures are written in `.mcstructure` format version `2` (Minecraft Bedrock 26.50+) with `structure_version` set to `"1.26.70.26"` (`major.minor.patch.revision`). To target older Bedrock versions (such as 26.40 or earlier), set `format_version` to `1` and optionally override `structure_version`:
+
+```jsonc
+{
+  "format_version": 1,
+  "structure_version": "1.26.40.08",
+}
+```
+
+### Structure Compression
+
+`.mcstructure` format version `2` files store the structure data zlib-compressed by default to reduce file size. This only applies to format version `2`; version `1` is always written uncompressed. Set `compression` to `false` to disable compression:
+
+```jsonc
+{
+  "compression": false,
+}
+```
+
 ## Contributing
 
 We welcome contributions to keep this converter up-to-date and efficient. For inquiries or to collaborate:
