@@ -47,6 +47,7 @@ const std::unordered_set<std::string>& getUnobtainableBlocks() {
         "minecraft:netherreactor",
         "minecraft:end_gateway",
         "minecraft:moving_block",
+        "minecraft:test_instance_block",
     };
     return kUnobtainableBlocks;
 }
@@ -89,7 +90,7 @@ void BlockTypeConverterBase::assertBlock(const BedrockBlock& block) {
     }
 }
 
-BedrockBlock EmptyBlockTypeConverter::convert(const std::string& id, const JavaPropertiesMap& /*properties*/) const {
+BedrockBlock EmptyBlockTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {
     const std::string typeId = mapBlockId(id);
     BedrockBlock block{typeId, {}};
 
@@ -105,6 +106,15 @@ BedrockBlock EmptyBlockTypeConverter::convert(const std::string& id, const JavaP
     } else if (typeId == "minecraft:chiseled_quartz_block") {
         ChiseledQuartzBlockStates states;
         states.pillar_axis = "y";
+        block = toBedrockBlock(typeId, states);
+    } else if (typeId == "minecraft:chorus_plant") {
+        ChorusPlantStates states;
+        states.minecraft_connection_down = getProp(properties, "down") == "true";
+        states.minecraft_connection_east = getProp(properties, "east") == "true";
+        states.minecraft_connection_north = getProp(properties, "north") == "true";
+        states.minecraft_connection_south = getProp(properties, "south") == "true";
+        states.minecraft_connection_up = getProp(properties, "up") == "true";
+        states.minecraft_connection_west = getProp(properties, "west") == "true";
         block = toBedrockBlock(typeId, states);
     } else if (typeId == "minecraft:purpur_block") {
         PurpurBlockStates states;
