@@ -18,17 +18,18 @@ jobs:
       matrix:
         cfg:
           - os: ubuntu-latest
-            preset: default
-            binary: ./vanilla-mappings/out/build/default/vanilla-mappings
+            binary: ./vanilla-mappings/out/build/release/vanilla-mappings
           - os: macos-latest
-            preset: default
-            binary: ./vanilla-mappings/out/build/default/vanilla-mappings
+            binary: ./vanilla-mappings/out/build/release/vanilla-mappings
           - os: windows-latest
-            preset: x64-release
-            binary: ./vanilla-mappings/out/build/x64-release/vanilla-mappings.exe
+            binary: ./vanilla-mappings/out/build/release/vanilla-mappings.exe
     runs-on: ${{ matrix.cfg.os }}
     steps:
       - uses: actions/checkout@v7
+
+      - uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: "3.31.x"
 
       - uses: actions/setup-python@v7
         with:
@@ -46,9 +47,16 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Run CMake workflow preset
+      - name: Configure
         working-directory: vanilla-mappings
-        run: cmake --workflow --preset ${{ matrix.cfg.preset }}
+        run: cmake --preset release
+
+      - name: Build
+        working-directory: vanilla-mappings
+        run: cmake --build --preset release
+
+      - name: Run CTest
+        run: ctest --test-dir vanilla-mappings/out/build/release --output-on-failure -V
 
       - name: Run generator and verify blocksJ2B.json
         shell: bash
