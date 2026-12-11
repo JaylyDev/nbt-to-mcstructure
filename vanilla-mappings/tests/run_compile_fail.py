@@ -17,11 +17,11 @@ NEGATIVE_CASES = [
 
 def build_compile_cmd(compiler: str, include_dirs: list[str], source: Path) -> list[str]:
     if Path(compiler).stem.lower() == "cl":
-        flags = ["/nologo", "/std:c++20", "/EHsc", "/Zs"]
+        flags = ["/nologo", "/std:c++latest", "/EHsc", "/Zs"]
         includes = [f"/I{d}" for d in include_dirs]
         return [compiler, *flags, *includes, str(source)]
     includes = [f"-I{d}" for d in include_dirs]
-    return [compiler, "-std=c++20", "-fsyntax-only", *includes, str(source)]
+    return [compiler, "-std=c++23", "-fsyntax-only", *includes, str(source)]
 
 
 def main() -> int:
