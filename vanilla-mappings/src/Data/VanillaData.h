@@ -3,8 +3,8 @@
 #pragma once
 
 #include <string>
-#include "Schema.hpp"
-#include "../Types/IntRange.hpp"
+#include "Data/Schema.h"
+#include "Types/IntRange.h"
 
 struct EmptyStates {
     BedrockProperties toProperties() const { return {}; }

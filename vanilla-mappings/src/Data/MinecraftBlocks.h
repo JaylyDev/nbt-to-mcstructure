@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
-#include "Schema.hpp"
+#include "Data/Schema.h"
 
 struct MinecraftBlocksData {
     std::map<std::string, JavaBlock> javaBlocks;

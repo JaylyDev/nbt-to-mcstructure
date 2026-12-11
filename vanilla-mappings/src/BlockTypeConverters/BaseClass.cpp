@@ -1,9 +1,9 @@
-#include "BlockTypeConverters/BaseClass.hpp"
+#include "BlockTypeConverters/BaseClass.h"
 
 #include <algorithm>
 #include <stdexcept>
-#include "Data/MinecraftBlocks.hpp"
-#include "Data/VanillaData.hpp"
+#include "Data/MinecraftBlocks.h"
+#include "Data/VanillaData.h"
 
 const std::unordered_map<std::string, std::string>& getBlockIdsMap() {
     static const std::unordered_map<std::string, std::string> kBlockIdsMap = {

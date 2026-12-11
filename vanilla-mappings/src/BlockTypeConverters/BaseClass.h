@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include "Data/Schema.hpp"
+#include "Data/Schema.h"
 
 const std::unordered_map<std::string, std::string>& getBlockIdsMap();
 const std::unordered_set<std::string>& getUnobtainableBlocks();

@@ -1,9 +1,10 @@
-#include "Data/MinecraftBlocks.hpp"
+#include "Data/MinecraftBlocks.h"
 
 #include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <nlohmann/json.hpp>
+#include "Data/SchemaJson.h"
 
 namespace {
 
