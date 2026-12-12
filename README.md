@@ -90,6 +90,7 @@ Scalar options from `settings.json` can also be passed as command-line flags whe
 | `--format-version` | `1`, `2` | `2` | Output `.mcstructure` format version. |
 | `--structure-version` | `major.minor.patch.revision` | `1.26.70.26` | Target Minecraft Bedrock version. |
 | `--compression` | `true`, `false` | `true` | Compress format version `2` structure data with zlib. |
+| `--custom-blocks` | `true`, `false` | `false` | Preserve custom blocks with their properties and NBT data. |
 | `--delete-nbt-files` | `true`, `false` | `true` | Delete source `.nbt` files after conversion. |
 
 Examples:
@@ -211,6 +212,16 @@ By default, structures are written in `.mcstructure` format version `2` (Minecra
 ```jsonc
 {
   "compression": false,
+}
+```
+
+#### Custom Blocks
+
+By default, unmapped custom blocks are omitted (written as `-1` in `block_indices`). Set `custom_blocks` to `true` to preserve custom blocks (any block whose identifier uses a namespace other than `minecraft:`) along with their block properties and block entity NBT data:
+
+```jsonc
+{
+  "custom_blocks": true,
 }
 ```
 

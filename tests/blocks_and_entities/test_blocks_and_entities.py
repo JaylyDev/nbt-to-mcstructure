@@ -92,7 +92,7 @@ def test_plain_blocks_and_unassigned_voxels(cli_dir: Path, format_version: int):
 
 
 @pytest.mark.parametrize("format_version", [1, 2])
-def test_unknown_block_falls_back_to_air(format_version: int):
+def test_unknown_custom_block_falls_back_to_unassigned(format_version: int):
     nbt = NBTFile(
         value={
             "size": TAG_List(TAG_Int, [TAG_Int(1), TAG_Int(1), TAG_Int(1)]),
@@ -113,8 +113,8 @@ def test_unknown_block_falls_back_to_air(format_version: int):
     )
     converted, _ = javaToBedrock(nbt, "unknown", {}, format_version=format_version)
     decompress_structure(converted)
-    palette = converted["structure"]["palette"]["default"]["block_palette"]
-    assert palette[0]["name"].value == "minecraft:air"
+    assert len(converted["structure"]["palette"]["default"]["block_palette"]) == 0
+    assert list(converted["structure"]["block_indices"][0].value) == [-1]
 
 
 @pytest.mark.parametrize("format_version", [1, 2])

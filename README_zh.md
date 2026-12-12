@@ -90,6 +90,7 @@
 | `--format-version` | `1`、`2` | `2` | 输出的 `.mcstructure` 格式版本。 |
 | `--structure-version` | `major.minor.patch.revision` | `1.26.70.26` | 目标 Minecraft 基岩版版本号。 |
 | `--compression` | `true`、`false` | `true` | 使用 zlib 压缩格式版本 `2` 的结构数据。 |
+| `--custom-blocks` | `true`、`false` | `false` | 保留自定义方块及其属性和 NBT 数据。 |
 | `--delete-nbt-files` | `true`、`false` | `true` | 转换完成后删除原始 `.nbt` 文件。 |
 
 示例：
@@ -211,6 +212,16 @@ python cli/__main__.py --format-version 1 --structure-version 1.26.40.08 --delet
 ```jsonc
 {
   "compression": false,
+}
+```
+
+#### 自定义方块
+
+默认情况下，未映射的自定义方块会被省略（在 `block_indices` 中写入 `-1`）。将 `custom_blocks` 设置为 `true` 即可保留自定义方块（命名空间不是 `minecraft:` 的方块）及其方块属性和方块实体 NBT 数据：
+
+```jsonc
+{
+  "custom_blocks": true,
 }
 ```
 
