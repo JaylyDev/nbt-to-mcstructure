@@ -11,9 +11,9 @@ JavaLanternProperties JavaLanternProperties::fromMap(const JavaPropertiesMap& pr
     };
 }
 
-BedrockBlock LanternTypeConverter::convertTyped(const std::string& id, const JavaLanternProperties& /*properties*/) const {
+BedrockBlock LanternTypeConverter::convertTyped(const std::string& id, const JavaLanternProperties& properties) const {
     BedrockLanternProperties state{};
-    // implement
+    state.hanging = (properties.hanging == "true");
     return toBedrockBlock(id, state);
 }
 
