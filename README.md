@@ -18,20 +18,72 @@ The reason this program is built in Python is because:
 - JavaScript has a limit on the size of what `Buffer` and array can allocate in the engine unlike Python.
 - Structure templates generated in their [structure editor](https://mcbe-essentials.github.io/structure-editor/) does not work in Minecraft, because Minecraft requires the `"block_indices"` field's arrays need to both be the same size.
 
+This program also uses a custom converter built in C++ at [vanilla-mappings](./vanilla-mappings) so it can support converting the vanilla blocks on the latest version of Minecraft.
+
+## Installation
+
+### Binaries
+
+Using the pre-built binaries is the recommended way to run `nbt-to-mcstructure` without needing to install Python or manage dependencies.
+
+1. Download the latest release archive for your platform from the [GitHub Releases](https://github.com/JaylyDev/nbt-to-mcstructure/releases) page.
+2. Extract the archive to a folder of your choice. It contains the `nbt-to-mcstructure` executable, a `resources` folder, and a `structures` folder.
+
+### From source
+
+Requires Python 3.11 or higher.
+
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/JaylyDev/nbt-to-mcstructure.git
+   cd nbt-to-mcstructure
+   ```
+2. Install the required dependencies:
+   ```bash
+   pip install .
+   ```
+
+### Regolith filter
+
+This converter is also available as a [Regolith](https://github.com/Bedrock-OSS/regolith) filter, allowing you to place `.nbt` structure files straight into `packs/BP/structures` so they are compiled into `.mcstructure` format automatically.
+
+1. Add the following to your Regolith `filterDefinitions` in `config.json`:
+   ```jsonc
+   "nbt-to-mcstructure": {"url": "github.com/JaylyDev/nbt-to-mcstructure", "version": "HEAD"}
+   ```
+2. Add `"nbt-to-mcstructure"` to your profile's `filters` list in `config.json`.
+3. Install the filter with `regolith install-all` (or `regolith install nbt-to-mcstructure`).
+
 ## Usage
 
-1. Install required dependencies via:
-   ```
-   pip install -r requirements.txt
-   ```
-2. Navigate to the `cli` folder.
-3. To convert `.nbt` files to `.mcstructure`, put your Java nbt files in the `structures` folder.
+### Running the Converter
 
-4. Run `__main__.py`, the program converts all java structures in the `structures` folder to the bedrock structure format, and they should be generated in `structures` folder.
+**Using the Binaries (Recommended)**
+
+1. Put your Java `.nbt` files in the `structures` folder next to the `nbt-to-mcstructure` executable (subfolders are supported).
+2. Run the `nbt-to-mcstructure` executable, or invoke it from a terminal:
+   ```bash
+   ./nbt-to-mcstructure
+   ```
+3. All `.nbt` files in the `structures` folder will be converted to `.mcstructure` files in the same location.
+
+**From Source**
+
+1. Put your Java `.nbt` files in the `structures` folder at the repository root.
+2. Run the converter from the repository root:
+   ```bash
+   python cli/__main__.py
+   ```
+3. All `.nbt` files in `structures` will be converted to `.mcstructure` files in place.
+
+**Regolith Filter**
+
+1. Put your Java `.nbt` files in `packs/BP/structures`.
+2. Run `regolith run`. The filter converts all `.nbt` structure files into `.mcstructure` format and removes the original `.nbt` files from the compiled output by default to keep your project clean.
 
 ### CLI Arguments
 
-Scalar options from `settings.json` can also be passed as command-line flags. CLI arguments override any matching values in `settings.json`, while `block_mapping` remains configured in `settings.json`.
+Scalar options from `settings.json` can also be passed as command-line flags when running the binary or from source. CLI arguments override any matching values in `settings.json`, while `block_mapping` remains configured in `settings.json`.
 
 | Flag | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -40,54 +92,27 @@ Scalar options from `settings.json` can also be passed as command-line flags. CL
 | `--compression` | `true`, `false` | `true` | Compress format version `2` structure data with zlib. |
 | `--delete-nbt-files` | `true`, `false` | `true` | Delete source `.nbt` files after conversion. |
 
-Example:
+Examples:
 
-```
-python __main__.py --format-version 1 --structure-version 1.26.40.08 --delete-nbt-files false
-```
+```bash
+# Using the binary (Recommended)
+./nbt-to-mcstructure --format-version 1 --structure-version 1.26.40.08 --delete-nbt-files false
 
-## Update Notes
-
-- Optimized the conversion speed and added a progress bar to the block entity conversion process.
-- Updated compatibility version: 1.21.70
-- Fixed the conversion of furnaces, blast furnaces, and smokers
-- Fixed the conversion of player heads and added head orientation
-- Fixed the azalea flowerpot naming issue
-- Fixed the direction error of trapdoors or doors
-- Added conversion of banners and banner patterns
-- Fixed the error when converting spawners. However, there are still some minor bugs: converting multiple spawners at the same time may result in incorrect mob types within the spawners.
-
-## Future Updates
-
-- Conversion of display frames
-- Complete conversion of spawners
-- Conversion of other entity blocks
-
-## Regolith Filter
-
-This converter is available as a [Regolith](https://github.com/Bedrock-OSS/regolith) filter as well.
-The filter allows you to place your `.nbt` structure files straight into the `packs/BP/structures` folder which will be compiled into the `.mcstructure` format.
-
-### How It Works
-
-The filter:
-
-- Converts `.nbt` structure files into `.mcstructure` format.
-- Removes the original `.nbt` files in the compiled version to keep your project clean.
-
-### Enabling the Filter
-
-Add the following to your Regolith filter definitions to enable the filter:
-
-```jsonc
-"nbt-to-mcstructure": {"url": "github.com/JaylyDev/nbt-to-mcstructure", "version": "HEAD"}
+# From source
+python cli/__main__.py --format-version 1 --structure-version 1.26.40.08 --delete-nbt-files false
 ```
 
-### Configuration
+### Configuration (`settings.json`)
 
-Once installed, the filter generates a `settings.json` file located in `data/nbt-to-mcstructure/`. This file allows you to customize block mapping, either by using vanilla overwrites or defining a custom namespace.
+You can configure conversion options and custom block mappings using a `settings.json` file. Where `settings.json` is located depends on how you run the converter:
 
-#### Example `settings.json`
+- **Binaries**: Create `settings.json` in the same folder as the `nbt-to-mcstructure` executable.
+- **From source**: Create `settings.json` in your working directory (the repository root when running `python cli/__main__.py`).
+- **Regolith filter**: Once installed, the filter generates `settings.json` at `data/nbt-to-mcstructure/settings.json` (inside your Regolith project's `dataPath`, e.g. `packs/data/nbt-to-mcstructure/settings.json`).
+
+#### Block Mapping
+
+Customize block mapping using vanilla overwrites or a custom namespace:
 
 ```jsonc
 {
@@ -110,7 +135,7 @@ Once installed, the filter generates a `settings.json` file located in `data/nbt
 }
 ```
 
-### Using Wildcards
+##### Using Wildcards
 
 Block mapping supports wildcards to simplify configurations. For example, instead of specifying mappings for each structure individually:
 
@@ -158,7 +183,7 @@ You can use a wildcard to reduce redundancy:
 
 This approach saves space and simplifies configurations for large projects involving multiple similar structures, such as trees, houses, or castles.
 
-### Keeping `.nbt` Files
+#### Keeping `.nbt` Files
 
 By default, `.nbt` files are deleted after they are converted. Set `delete_nbt_files` to `false` to keep them:
 
@@ -168,7 +193,7 @@ By default, `.nbt` files are deleted after they are converted. Set `delete_nbt_f
 }
 ```
 
-### Structure Format Version and Minecraft Version
+#### Structure Format Version and Minecraft Version
 
 By default, structures are written in `.mcstructure` format version `2` (Minecraft Bedrock 26.50+) with `structure_version` set to `"1.26.70.26"` (`major.minor.patch.revision`). To target older Bedrock versions (such as 26.40 or earlier), set `format_version` to `1` and optionally override `structure_version`:
 
@@ -179,7 +204,7 @@ By default, structures are written in `.mcstructure` format version `2` (Minecra
 }
 ```
 
-### Structure Compression
+#### Structure Compression
 
 `.mcstructure` format version `2` files store the structure data zlib-compressed by default to reduce file size. This only applies to format version `2`; version `1` is always written uncompressed. Set `compression` to `false` to disable compression:
 
@@ -191,13 +216,11 @@ By default, structures are written in `.mcstructure` format version `2` (Minecra
 
 ## Contributing
 
-We welcome contributions to keep this converter up-to-date and efficient. For inquiries or to collaborate:
+We welcome contributions to keep this converter up-to-date and efficient.
 
-- **JaylyDev**: Contact regarding the core program.
-- **ThijsHankelMC**: Contact regarding the Regolith Filter.
-- **rukiroki**: For bug fixes and version compatibility.
+- Create [GitHub Issues](https://github.com/JaylyDev/nbt-to-mcstructure/issues) for any bug reports, feature requests, install issues, RFCs, thoughts, etc.
 
-Discord IDs:
+For specific inquiries, please reach out to the relevant maintainer on Discord:
 
-- **jaylymc**
-- **thijsmc**
+- **JaylyDev** (Discord: `jaylymc`): For inquiries regarding the core program.
+- **ThijsHankelMC** (Discord: `thijsmc`): For inquiries regarding the Regolith filter.
