@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+cli/data/blocksJ2B.json linguist-generated=true
+nbt-to-mcstructure/blocksJ2B.json linguist-generated=true

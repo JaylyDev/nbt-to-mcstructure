@@ -1,0 +1,16 @@
+#pragma once
+
+#include <string>
+#include "BlockTypeConverters/BaseClass.h"
+
+struct JavaFarmlandProperties {
+    std::string moisture;
+
+    static JavaFarmlandProperties fromMap(const JavaPropertiesMap& props);
+};
+
+class FarmlandTypeConverter final : public BlockTypeConverterBase {
+public:
+    BedrockBlock convertTyped(const std::string& id, const JavaFarmlandProperties& properties) const;
+    BedrockBlock convert(const std::string& id, const JavaPropertiesMap& properties) const override;
+};
