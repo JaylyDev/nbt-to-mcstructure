@@ -17,10 +17,17 @@ JavaTripwireProperties JavaTripwireProperties::fromMap(const JavaPropertiesMap& 
     };
 }
 
-BedrockBlock TripwireTypeConverter::convertTyped(const std::string& id, const JavaTripwireProperties& /*properties*/) const {
+BedrockBlock TripwireTypeConverter::convertTyped(const std::string& /*id*/, const JavaTripwireProperties& properties) const {
     BedrockTripwireProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    state.attached_bit = (properties.attached == "true");
+    state.disarmed_bit = (properties.disarmed == "true");
+    state.powered_bit = (properties.powered == "true");
+    state.suspended_bit = true;
+    state.minecraft_connection_east = (properties.east == "true");
+    state.minecraft_connection_north = (properties.north == "true");
+    state.minecraft_connection_south = (properties.south == "true");
+    state.minecraft_connection_west = (properties.west == "true");
+    return toBedrockBlock("minecraft:trip_wire", state);
 }
 
 BedrockBlock TripwireTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

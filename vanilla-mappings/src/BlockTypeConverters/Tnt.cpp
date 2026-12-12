@@ -11,9 +11,9 @@ JavaTntProperties JavaTntProperties::fromMap(const JavaPropertiesMap& props) {
     };
 }
 
-BedrockBlock TntTypeConverter::convertTyped(const std::string& id, const JavaTntProperties& /*properties*/) const {
+BedrockBlock TntTypeConverter::convertTyped(const std::string& id, const JavaTntProperties& properties) const {
     BedrockTntProperties state{};
-    // implement
+    state.explode_bit = (properties.unstable == "true");
     return toBedrockBlock(id, state);
 }
 
