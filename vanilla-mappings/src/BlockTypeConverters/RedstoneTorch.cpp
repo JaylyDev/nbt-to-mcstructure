@@ -10,10 +10,13 @@ JavaRedstoneTorchProperties JavaRedstoneTorchProperties::fromMap(const JavaPrope
     };
 }
 
-BedrockBlock RedstoneTorchTypeConverter::convertTyped(const std::string& id, const JavaRedstoneTorchProperties& /*properties*/) const {
+BedrockBlock RedstoneTorchTypeConverter::convertTyped(const std::string& /*id*/, const JavaRedstoneTorchProperties& properties) const {
     BedrockRedstoneTorchProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    state.torch_facing_direction = "top";
+    const std::string bedrockId = (properties.lit == "false")
+        ? "minecraft:unlit_redstone_torch"
+        : "minecraft:redstone_torch";
+    return toBedrockBlock(bedrockId, state);
 }
 
 BedrockBlock RedstoneTorchTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

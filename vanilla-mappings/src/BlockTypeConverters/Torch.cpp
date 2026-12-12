@@ -26,10 +26,22 @@ BedrockBlock TorchTypeConverter::convertTyped(const std::string& id, const JavaT
         states.torch_facing_direction = "east";
     }
 
-    if (properties.lit == "false" && id == "minecraft:redstone_wall_torch") {
-        return toBedrockBlock("minecraft:unlit_redstone_torch", states);
+    if (id == "minecraft:torch" || id == "minecraft:wall_torch") {
+        return toBedrockBlock("minecraft:torch", states);
     }
-    return toBedrockBlock("minecraft:redstone_torch", states);
+    if (id == "minecraft:soul_torch" || id == "minecraft:soul_wall_torch") {
+        return toBedrockBlock("minecraft:soul_torch", states);
+    }
+    if (id == "minecraft:copper_torch" || id == "minecraft:copper_wall_torch") {
+        return toBedrockBlock("minecraft:copper_torch", states);
+    }
+    if (id == "minecraft:redstone_torch" || id == "minecraft:redstone_wall_torch") {
+        const std::string bedrockId = (properties.lit == "false")
+            ? "minecraft:unlit_redstone_torch"
+            : "minecraft:redstone_torch";
+        return toBedrockBlock(bedrockId, states);
+    }
+    return toBedrockBlock(id, states);
 }
 
 BedrockBlock TorchTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {
