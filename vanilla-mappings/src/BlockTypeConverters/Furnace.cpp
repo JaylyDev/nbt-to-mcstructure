@@ -17,7 +17,9 @@ BedrockBlock FurnaceTypeConverter::convertTyped(const std::string& id, const Jav
         state.minecraft_cardinal_direction = properties.facing;
     }
 
-    // implement
+    if (properties.lit == "true") {
+        return toBedrockBlock("minecraft:lit_furnace", state);
+    }
     return toBedrockBlock(id, state);
 }
 
