@@ -261,7 +261,7 @@ nlohmann::ordered_json createBlocksJ2B(
         const auto& converter = convIt->second;
         for (const auto& state : block.states) {
             const BedrockBlock bedrockBlock = converter->convert(blockId, state.properties);
-            if (!bedrockItemNames.contains(bedrockBlock.name)) {
+            if (!bedrockItemNames.contains(bedrockBlock.name) && !getUnobtainableBlocks().contains(bedrockBlock.name)) {
                 std::cerr << "[BlockJ2B] No bedrock block found for block id '" << blockId
                           << "' (" << blockType << ")\n";
                 continue;

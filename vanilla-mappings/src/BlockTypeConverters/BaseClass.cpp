@@ -32,6 +32,7 @@ const std::unordered_map<std::string, std::string>& getBlockIdsMap() {
         {"minecraft:waxed_copper_block", "minecraft:waxed_copper"},
         {"minecraft:terracotta", "minecraft:hardened_clay"},
         {"minecraft:moving_piston", "minecraft:moving_block"},
+        {"minecraft:test_instance_block", "minecraft:unknown"},
     };
     return kBlockIdsMap;
 }
@@ -47,7 +48,6 @@ const std::unordered_set<std::string>& getUnobtainableBlocks() {
         "minecraft:netherreactor",
         "minecraft:end_gateway",
         "minecraft:moving_block",
-        "minecraft:test_instance_block",
     };
     return kUnobtainableBlocks;
 }

@@ -42,6 +42,9 @@ BedrockBlock StairsTypeConverter::convertTyped(const std::string& id, const Java
     if (id == "minecraft:end_stone_brick_stairs") {
         return toBedrockBlock("minecraft:end_brick_stairs", states);
     }
+    if (id == "minecraft:stone_stairs") {
+        return toBedrockBlock("minecraft:normal_stone_stairs", states);
+    }
     return toBedrockBlock(id, states);
 }
 

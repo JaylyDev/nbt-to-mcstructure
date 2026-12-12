@@ -27,6 +27,12 @@ BedrockBlock AttachedStemTypeConverter::convertTyped(const std::string& id, cons
         states.facing_direction = 5;
     }
 
+    if (id == "minecraft:attached_melon_stem") {
+        return toBedrockBlock("minecraft:melon_stem", states);
+    }
+    if (id == "minecraft:attached_pumpkin_stem") {
+        return toBedrockBlock("minecraft:pumpkin_stem", states);
+    }
     return toBedrockBlock(id, states);
 }
 

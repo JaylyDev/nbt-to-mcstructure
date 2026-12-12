@@ -26,7 +26,7 @@ BedrockBlock BeetrootTypeConverter::convertTyped(const std::string& id, const Ja
         states.growth = 7;
     }
 
-    return toBedrockBlock(id, states);
+    return toBedrockBlock("minecraft:beetroot", states);
 }
 
 BedrockBlock BeetrootTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {
