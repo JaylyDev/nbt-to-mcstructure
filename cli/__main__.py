@@ -1,9 +1,10 @@
+import argparse
 from rich.progress import Progress, TextColumn, BarColumn, DownloadColumn, TransferSpeedColumn, TimeRemainingColumn
 import pathlib
 import gzip
 import pynbt
 from time import time
-from java_structures import DEFAULT_FORMAT_VERSION, MC_VERSION, javaToBedrock, config
+from java_structures import DEFAULT_FORMAT_VERSION, MC_VERSION, getVersion, javaToBedrock, config
 from os import listdir, makedirs, remove
 from os.path import isfile, join, isdir
 import threading
@@ -115,13 +116,75 @@ def get_nbtFiles(dirpath: str) -> list[str]:
 ## -----------
 ## MAIN
 ## -----------
+def parse_bool(value: str) -> bool:
+    lowered = value.lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    raise argparse.ArgumentTypeError("expected 'true' or 'false'")
+
+def parse_structure_version(value: str) -> str:
+    try:
+        getVersion(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return value
+
+def parse_args(argv: list[str] | None = None) -> Settings:
+    parser = argparse.ArgumentParser(
+        prog="nbt-to-mcstructure",
+        description="Convert Java .nbt files to Bedrock .mcstructure files.",
+    )
+    parser.add_argument(
+        "--compression",
+        type=parse_bool,
+        default=None,
+        metavar="{true,false}",
+        help="Compress v2 .mcstructure files with zlib (default: true).",
+    )
+    parser.add_argument(
+        "--delete-nbt-files",
+        type=parse_bool,
+        default=None,
+        metavar="{true,false}",
+        help="Delete source .nbt files after conversion (default: true).",
+    )
+    parser.add_argument(
+        "--format-version",
+        type=int,
+        choices=(1, 2),
+        default=None,
+        help=f"Output .mcstructure format version (default: {DEFAULT_FORMAT_VERSION}).",
+    )
+    parser.add_argument(
+        "--structure-version",
+        type=parse_structure_version,
+        default=None,
+        help=f"Target Minecraft version as major.minor.patch.revision (default: {MC_VERSION}).",
+    )
+    args = parser.parse_args(argv)
+    overrides: Settings = {}
+    if args.compression is not None:
+        overrides["compression"] = args.compression
+    if args.delete_nbt_files is not None:
+        overrides["delete_nbt_files"] = args.delete_nbt_files
+    if args.format_version is not None:
+        overrides["format_version"] = args.format_version
+    if args.structure_version is not None:
+        overrides["structure_version"] = args.structure_version
+    return overrides
+
 def main():
+    cli_settings = parse_args()
+
     # Load settings file
     settings: Settings = {}
     if isfile(settings_path):
         f = open(settings_path, "r")
         json_file = f.read()
         settings = json.loads(json_file)
+    settings.update(cli_settings)
     
     # Convert structures
     makedirs(structurePath, exist_ok=True)
@@ -140,4 +203,5 @@ def main():
                 except Exception as e:
                     print(f"Error deleting file {file}: {e}")
 
-main()
+if __name__ == "__main__":
+    main()

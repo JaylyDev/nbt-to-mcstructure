@@ -29,6 +29,23 @@
 
 4. 运行 `__main__.py`，程序会将 `structures` 文件夹中的所有 Java 结构文件转换为基岩结构格式，并在 `structures` 文件夹中生成转换后的文件。
 
+### 命令行参数
+
+`settings.json` 中的标量选项也可以通过命令行参数传入。命令行参数会覆盖 `settings.json` 中对应的配置，而 `block_mapping` 仍在 `settings.json` 中配置。
+
+| 参数 | 可选值 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `--format-version` | `1`、`2` | `2` | 输出的 `.mcstructure` 格式版本。 |
+| `--structure-version` | `major.minor.patch.revision` | `1.26.70.26` | 目标 Minecraft 基岩版版本号。 |
+| `--compression` | `true`、`false` | `true` | 使用 zlib 压缩格式版本 `2` 的结构数据。 |
+| `--delete-nbt-files` | `true`、`false` | `true` | 转换完成后删除原始 `.nbt` 文件。 |
+
+示例：
+
+```
+python __main__.py --format-version 1 --structure-version 1.26.40.08 --delete-nbt-files false
+```
+
 ## 更新内容
 
 - 优化了转换速度，对方块实体转换过程添加了进度条

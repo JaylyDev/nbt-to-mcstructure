@@ -29,6 +29,23 @@ The reason this program is built in Python is because:
 
 4. Run `__main__.py`, the program converts all java structures in the `structures` folder to the bedrock structure format, and they should be generated in `structures` folder.
 
+### CLI Arguments
+
+Scalar options from `settings.json` can also be passed as command-line flags. CLI arguments override any matching values in `settings.json`, while `block_mapping` remains configured in `settings.json`.
+
+| Flag | Values | Default | Description |
+| --- | --- | --- | --- |
+| `--format-version` | `1`, `2` | `2` | Output `.mcstructure` format version. |
+| `--structure-version` | `major.minor.patch.revision` | `1.26.70.26` | Target Minecraft Bedrock version. |
+| `--compression` | `true`, `false` | `true` | Compress format version `2` structure data with zlib. |
+| `--delete-nbt-files` | `true`, `false` | `true` | Delete source `.nbt` files after conversion. |
+
+Example:
+
+```
+python __main__.py --format-version 1 --structure-version 1.26.40.08 --delete-nbt-files false
+```
+
 ## Update Notes
 
 - Optimized the conversion speed and added a progress bar to the block entity conversion process.
