@@ -1,15 +1,147 @@
-# Generates VanillaData.h, JavaBlockTypes.h, and JavaBlockTypes.cpp from Mojang Bedrock and Chunker Java block metadata.
+# Fetches pinned Bedrock/Java block metadata and generates C++ vanilla data files.
+# Supports --check and --update to discover newer upstream preview/snapshot versions.
 import argparse
+from datetime import date, datetime
 import json
+import os
 from pathlib import Path
+import re
+import sys
 import urllib.request
 
-CHUNKER_26_2_URL = "https://raw.githubusercontent.com/HiveGamesOSS/Chunker/main/cli/data/java/26.2/blocks.json"
+BEDROCK_PREVIEW_VERSION_URL = "https://raw.githubusercontent.com/Mojang/bedrock-samples/preview/version.json"
+BEDROCK_BLOCKS_URL = "https://raw.githubusercontent.com/Mojang/bedrock-samples/{tag}/metadata/vanilladata_modules/mojang-blocks.json"
+CHUNKER_JAVA_API_URL = "https://api.github.com/repos/HiveGamesOSS/Chunker/contents/cli/data/java"
+CHUNKER_JAVA_RAW_URL = "https://raw.githubusercontent.com/HiveGamesOSS/Chunker/main/cli/data/java/{version}/{filename}"
+VERSION_RE = re.compile(r"^\d+(?:\.\d+)+$")
 
 
-def to_pascal_case(block_id: str) -> str:
-    short = block_id.removeprefix("minecraft:")
-    return "".join(part.capitalize() for part in short.split("_")) + "States"
+def fetch_bytes(url: str) -> bytes:
+    headers = {"User-Agent": "nbt-to-mcstructure"}
+    if url.startswith("https://api.github.com/"):
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req) as resp:
+        return resp.read()
+
+
+def fetch_json(url: str):
+    return json.loads(fetch_bytes(url).decode("utf-8"))
+
+
+def parse_version(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+# Strip leading "1." so legacy 1.21.x and 2026+ year-based 26.x/1.27.x majors compare directly.
+def major_version(version: str) -> int:
+    parts = parse_version(version)
+    return parts[1] if parts[0] == 1 and len(parts) > 1 else parts[0]
+
+
+def extract_known_types(java_blocks: dict) -> dict[str, str]:
+    return {
+        block_id: block["definition"]["type"]
+        for block_id, block in java_blocks.items()
+        if isinstance(block.get("definition"), dict) and block["definition"].get("type")
+    }
+
+
+def discover_latest_versions() -> dict[str, str]:
+    bedrock_latest = fetch_json(BEDROCK_PREVIEW_VERSION_URL)["latest"]
+    bedrock_version = bedrock_latest["version"]
+    bedrock_tag = f"v{bedrock_version}-preview"
+    bedrock_date = datetime.strptime(bedrock_latest["date"], "%d-%m-%Y").date()
+    bedrock_major = major_version(bedrock_version)
+
+    entries = fetch_json(CHUNKER_JAVA_API_URL)
+    java_versions = sorted(
+        (entry["name"] for entry in entries if entry["type"] == "dir" and VERSION_RE.match(entry["name"])),
+        key=parse_version,
+        reverse=True,
+    )
+
+    selected_idx = None
+    for idx, ver in enumerate(java_versions):
+        if major_version(ver) > bedrock_major:
+            continue
+        java_meta = fetch_json(CHUNKER_JAVA_RAW_URL.format(version=ver, filename="version.json"))
+        java_date = date.fromisoformat(java_meta["build_time"][:10])
+        if java_date <= bedrock_date:
+            selected_idx = idx
+            break
+
+    if selected_idx is None:
+        raise ValueError(f"No Chunker Java version found <= Bedrock {bedrock_version} ({bedrock_date})")
+
+    selected_java = java_versions[selected_idx]
+    selected_defs = None
+    for ver in java_versions[selected_idx:]:
+        blocks = fetch_json(CHUNKER_JAVA_RAW_URL.format(version=ver, filename="blocks.json"))
+        if extract_known_types(blocks):
+            selected_defs = ver
+            break
+
+    if selected_defs is None:
+        raise ValueError(f"No Chunker Java blocks.json with definition.type found <= {selected_java}")
+
+    return {
+        "bedrock": bedrock_version,
+        "bedrock_tag": bedrock_tag,
+        "java": selected_java,
+        "java_definitions": selected_defs,
+    }
+
+
+def ensure_data_files(versions: dict[str, str], data_dir: Path) -> tuple[dict, dict, dict[str, str]]:
+    bedrock_path = data_dir / "bedrock-blocks.json"
+    java_path = data_dir / "java-blocks.json"
+    defs_path = data_dir / "java-definitions.json"
+    stamp_path = data_dir / ".versions-stamp.json"
+
+    if (
+        stamp_path.exists()
+        and bedrock_path.exists()
+        and java_path.exists()
+        and defs_path.exists()
+        and json.loads(stamp_path.read_text(encoding="utf-8")) == versions
+    ):
+        bedrock_data = json.loads(bedrock_path.read_text(encoding="utf-8"))
+        java_data = json.loads(java_path.read_text(encoding="utf-8"))
+        known_types = json.loads(defs_path.read_text(encoding="utf-8"))
+        return bedrock_data, java_data, known_types
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    bedrock_bytes = fetch_bytes(BEDROCK_BLOCKS_URL.format(tag=versions["bedrock_tag"]))
+    bedrock_path.write_bytes(bedrock_bytes)
+    bedrock_data = json.loads(bedrock_bytes.decode("utf-8"))
+
+    java_bytes = fetch_bytes(CHUNKER_JAVA_RAW_URL.format(version=versions["java"], filename="blocks.json"))
+    java_path.write_bytes(java_bytes)
+    java_data = json.loads(java_bytes.decode("utf-8"))
+
+    if versions["java_definitions"] == versions["java"]:
+        known_types = extract_known_types(java_data)
+    else:
+        defs_blocks = fetch_json(
+            CHUNKER_JAVA_RAW_URL.format(version=versions["java_definitions"], filename="blocks.json")
+        )
+        known_types = extract_known_types(defs_blocks)
+
+    defs_path.write_text(json.dumps(known_types, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    stamp_path.write_text(json.dumps(versions, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return bedrock_data, java_data, known_types
+
+
+def write_if_changed(path: Path, content: str) -> bool:
+    if path.exists() and path.read_text(encoding="utf-8") == content:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+    return True
 
 
 def cpp_escape(value: str) -> str:
@@ -73,7 +205,7 @@ def resolve_java_block_type_py(block_id: str, block: dict, known_types: dict[str
 def generate_vanilla_data_h(bedrock_data: dict, out_path: Path) -> int:
     prop_map = {p["name"]: p for p in bedrock_data["block_properties"]}
     lines = [
-        "// Auto-generated by scripts/generate_vanilla_data.py from data/bedrock-blocks.json.",
+        "// Auto-generated by scripts/generate_vanilla_data.py from bedrock-blocks.json.",
         "// Do not edit manually.",
         "#pragma once",
         "",
@@ -88,7 +220,8 @@ def generate_vanilla_data_h(bedrock_data: dict, out_path: Path) -> int:
     ]
 
     for item in bedrock_data["data_items"]:
-        struct_name = to_pascal_case(item["name"])
+        short_name = item["name"].removeprefix("minecraft:")
+        struct_name = "".join(part.capitalize() for part in short_name.split("_")) + "States"
         item_props = item.get("properties", [])
         lines.append(f"struct {struct_name} {{")
 
@@ -125,13 +258,18 @@ def generate_vanilla_data_h(bedrock_data: dict, out_path: Path) -> int:
         lines.append("};")
         lines.append("")
 
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    write_if_changed(out_path, "\n".join(lines))
     return len(bedrock_data["data_items"])
 
 
-def generate_java_block_types(known_types: dict[str, str], header_path: Path, source_path: Path) -> None:
+def generate_java_block_types(
+    known_types: dict[str, str],
+    definitions_version: str,
+    header_path: Path,
+    source_path: Path,
+) -> None:
     header_lines = [
-        "// Auto-generated by scripts/generate_vanilla_data.py from Chunker 26.2 block definitions.",
+        f"// Auto-generated by scripts/generate_vanilla_data.py from Chunker {definitions_version} block definitions.",
         "// Do not edit manually.",
         "#pragma once",
         "",
@@ -143,10 +281,10 @@ def generate_java_block_types(known_types: dict[str, str], header_path: Path, so
         "std::string resolveJavaBlockType(const std::string& blockId, const JavaBlock& block);",
         "",
     ]
-    header_path.write_text("\n".join(header_lines), encoding="utf-8")
+    write_if_changed(header_path, "\n".join(header_lines))
 
     lines = [
-        "// Auto-generated by scripts/generate_vanilla_data.py from Chunker 26.2 block definitions.",
+        f"// Auto-generated by scripts/generate_vanilla_data.py from Chunker {definitions_version} block definitions.",
         "// Do not edit manually.",
         '#include "Data/JavaBlockTypes.h"',
         "",
@@ -206,42 +344,65 @@ def generate_java_block_types(known_types: dict[str, str], header_path: Path, so
         "",
     ])
 
-    source_path.write_text("\n".join(lines), encoding="utf-8")
+    write_if_changed(source_path, "\n".join(lines))
 
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser()
-    parser.add_argument("--java-26-2", type=Path, default=None)
+    parser.add_argument("--data-dir", type=Path, default=root / "out" / "data")
+    parser.add_argument("--generated-dir", type=Path, default=root / "out" / "generated")
+    parser.add_argument("--versions-file", type=Path, default=root / "versions.json")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--update", action="store_true")
+    parser.add_argument("--no-generate", action="store_true")
     args = parser.parse_args()
 
-    bedrock_data = json.loads((root / "data" / "bedrock-blocks.json").read_text(encoding="utf-8"))
-    java_26_4 = json.loads((root / "data" / "java-blocks.json").read_text(encoding="utf-8"))
+    if args.check:
+        current = json.loads(args.versions_file.read_text(encoding="utf-8")) if args.versions_file.exists() else {}
+        latest = discover_latest_versions()
+        print(f"Current: {json.dumps(current)}")
+        print(f"Latest:  {json.dumps(latest)}")
+        if current == latest:
+            print("Up to date.")
+            return
+        print("Update available.")
+        sys.exit(1)
 
-    if args.java_26_2 is not None:
-        java_26_2 = json.loads(args.java_26_2.read_text(encoding="utf-8"))
+    if args.update:
+        versions = discover_latest_versions()
+        args.versions_file.write_text(json.dumps(versions, indent=2) + "\n", encoding="utf-8", newline="\n")
+        print(f"Updated {args.versions_file}: {json.dumps(versions)}")
+        if args.no_generate:
+            return
     else:
-        with urllib.request.urlopen(CHUNKER_26_2_URL) as resp:
-            java_26_2 = json.loads(resp.read().decode("utf-8"))
+        versions = json.loads(args.versions_file.read_text(encoding="utf-8"))
 
-    known_types = {
-        block_id: block["definition"]["type"]
-        for block_id, block in java_26_2.items()
-        if isinstance(block.get("definition"), dict) and block["definition"].get("type")
-    }
+    bedrock_data, java_data, known_types = ensure_data_files(versions, args.data_dir)
 
-    resolved_26_4 = {
+    resolved_java = {
         block_id: resolve_java_block_type_py(block_id, block, known_types)
-        for block_id, block in java_26_4.items()
+        for block_id, block in java_data.items()
     }
 
-    out_dir = root / "src" / "Data"
+    out_dir = args.generated_dir / "Data"
     bedrock_count = generate_vanilla_data_h(bedrock_data, out_dir / "VanillaData.h")
-    generate_java_block_types(known_types, out_dir / "JavaBlockTypes.h", out_dir / "JavaBlockTypes.cpp")
+    generate_java_block_types(
+        known_types,
+        versions["java_definitions"],
+        out_dir / "JavaBlockTypes.h",
+        out_dir / "JavaBlockTypes.cpp",
+    )
 
-    print(f"Generated VanillaData.h ({bedrock_count} Bedrock blocks)")
-    print(f"Generated JavaBlockTypes.h and JavaBlockTypes.cpp ({len(known_types)} known 26.2 types)")
-    print(f"Verified all {len(resolved_26_4)} Java 26.4 blocks resolve to exact types ({len(set(resolved_26_4.values()))} distinct types)")
+    print(f"Generated VanillaData.h ({bedrock_count} Bedrock {versions['bedrock']} blocks)")
+    print(
+        f"Generated JavaBlockTypes.h and JavaBlockTypes.cpp "
+        f"({len(known_types)} known {versions['java_definitions']} types)"
+    )
+    print(
+        f"Verified all {len(resolved_java)} Java {versions['java']} blocks resolve to exact types "
+        f"({len(set(resolved_java.values()))} distinct types)"
+    )
 
 
 if __name__ == "__main__":

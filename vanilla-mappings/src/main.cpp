@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -216,8 +218,12 @@ std::string formatJavaStateString(const JavaPropertiesMap& props) {
 }
 
 std::string formatBedrockStateString(const BedrockProperties& props) {
+    BedrockProperties sorted = props;
+    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
     std::string out;
-    for (const auto& [key, value] : props) {
+    for (const auto& [key, value] : sorted) {
         if (!out.empty()) {
             out += ",";
         }
@@ -225,6 +231,12 @@ std::string formatBedrockStateString(const BedrockProperties& props) {
     }
     return out;
 }
+
+struct BlockJ2BEntry {
+    int id;
+    std::string javaKey;
+    std::string bedrockVal;
+};
 
 nlohmann::ordered_json createBlocksJ2B(
     const std::map<std::string, JavaBlock>& javaBlocks,
@@ -237,7 +249,7 @@ nlohmann::ordered_json createBlocksJ2B(
         bedrockItemNames.insert(item.name);
     }
 
-    nlohmann::ordered_json blocksJ2B = nlohmann::ordered_json::object();
+    std::vector<BlockJ2BEntry> entries;
     for (const auto& [blockId, block] : javaBlocks) {
         const std::string blockType = resolveJavaBlockType(blockId, block);
         const auto convIt = blockTypeConverters.find(blockType);
@@ -255,21 +267,42 @@ nlohmann::ordered_json createBlocksJ2B(
                 continue;
             }
 
-            const std::string javaKey = blockId + "[" + formatJavaStateString(state.properties) + "]";
-            const std::string bedrockVal = bedrockBlock.name + "[" + formatBedrockStateString(bedrockBlock.properties) + "]";
-            blocksJ2B[javaKey] = bedrockVal;
+            entries.push_back({
+                state.id,
+                blockId + "[" + formatJavaStateString(state.properties) + "]",
+                bedrockBlock.name + "[" + formatBedrockStateString(bedrockBlock.properties) + "]",
+            });
         }
+    }
+
+    std::sort(entries.begin(), entries.end(), [](const BlockJ2BEntry& a, const BlockJ2BEntry& b) {
+        if (a.id != b.id) {
+            return a.id < b.id;
+        }
+        return a.javaKey < b.javaKey;
+    });
+
+    nlohmann::ordered_json blocksJ2B = nlohmann::ordered_json::object();
+    for (const auto& entry : entries) {
+        blocksJ2B[entry.javaKey] = entry.bedrockVal;
     }
     return blocksJ2B;
 }
 
 void assertBlockTypeConverters(const ConverterMap& converters, const std::map<std::string, JavaBlock>& javaBlocks) {
     const auto blockTypes = getJavaBlockTypes(javaBlocks);
+    std::vector<std::string> missing;
     for (const auto& [blockType, info] : blockTypes) {
         if (!converters.contains(blockType)) {
             std::cerr << "[Registry] Block type converter '" << blockType
                       << "' is not registered in BlockTypeConverters map\n";
+            missing.push_back(blockType);
         }
+    }
+    if (!missing.empty()) {
+        throw std::runtime_error(
+            "Missing " + std::to_string(missing.size()) + " block type converter(s), first: " + missing.front()
+        );
     }
 }
 
@@ -597,12 +630,28 @@ ConverterMap buildConverterRegistry() {
     return converters;
 }
 
+nlohmann::ordered_json readOrderedJsonFile(const std::filesystem::path& path) {
+    std::ifstream in(path);
+    if (!in.is_open()) {
+        throw std::runtime_error("Failed to open JSON file: " + path.string());
+    }
+    return nlohmann::ordered_json::parse(in);
+}
+
 void writeJsonFile(const std::filesystem::path& path, const nlohmann::ordered_json& content) {
     std::ofstream out(path);
     if (!out.is_open()) {
         throw std::runtime_error("Failed to open output JSON file: " + path.string());
     }
     out << content.dump(2);
+}
+
+void updateVersionsFile(const std::filesystem::path& path, const std::string& bedrockVersion) {
+    nlohmann::ordered_json versions = std::filesystem::exists(path)
+        ? readOrderedJsonFile(path)
+        : nlohmann::ordered_json::object();
+    versions["blocksJ2B"] = bedrockVersion;
+    writeJsonFile(path, versions);
 }
 
 }  // namespace
@@ -618,10 +667,18 @@ int main(int argc, char* argv[]) {
     const auto javaProps = getJavaBlockProperties(data.javaBlocks);
     const nlohmann::ordered_json blocksJ2B = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
 
+#ifdef VANILLA_MAPPINGS_DIR
+    const std::filesystem::path mappingsRoot(VANILLA_MAPPINGS_DIR);
+#else
     const std::filesystem::path mappingsRoot = dataDir.parent_path();
+#endif
     const std::filesystem::path repoRoot = mappingsRoot.parent_path();
     writeJsonFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2B);
     writeJsonFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2B);
+
+    const std::string bedrockVersion = readOrderedJsonFile(mappingsRoot / "versions.json").at("bedrock").get<std::string>();
+    updateVersionsFile(repoRoot / "cli" / "data" / "versions.json", bedrockVersion);
+    updateVersionsFile(repoRoot / "nbt-to-mcstructure" / "versions.json", bedrockVersion);
 
     std::cout << "Java blocks: " << data.javaBlocks.size()
               << ", Java properties: " << javaProps.size()

@@ -20,6 +20,26 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+set(VANILLA_DATA_DIR "${CMAKE_BINARY_DIR}/data")
+set(VANILLA_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/versions.json"
+    "${PROJECT_SOURCE_DIR}/scripts/generate_vanilla_data.py"
+)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}"
+        "${PROJECT_SOURCE_DIR}/scripts/generate_vanilla_data.py"
+        --data-dir "${VANILLA_DATA_DIR}"
+        --generated-dir "${VANILLA_GENERATED_DIR}"
+        --versions-file "${PROJECT_SOURCE_DIR}/versions.json"
+    RESULT_VARIABLE VANILLA_DATA_RESULT
+)
+if(NOT VANILLA_DATA_RESULT EQUAL 0)
+    message(FATAL_ERROR "generate_vanilla_data.py failed with exit code ${VANILLA_DATA_RESULT}")
+endif()
+
 add_subdirectory("src")
 
 enable_testing()

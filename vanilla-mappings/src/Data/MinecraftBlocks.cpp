@@ -21,7 +21,9 @@ nlohmann::json readJsonFile(const std::filesystem::path& path) {
 }  // namespace
 
 std::filesystem::path getDefaultDataDir() {
-#ifdef VANILLA_MAPPINGS_DIR
+#ifdef VANILLA_MAPPINGS_DATA_DIR
+    return std::filesystem::path(VANILLA_MAPPINGS_DATA_DIR);
+#elif defined(VANILLA_MAPPINGS_DIR)
     return std::filesystem::path(VANILLA_MAPPINGS_DIR) / "data";
 #else
     return std::filesystem::current_path() / "data";
