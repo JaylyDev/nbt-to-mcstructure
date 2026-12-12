@@ -1,6 +1,6 @@
 # Vanilla Mappings Data Files
 
-Block metadata and generated C++ headers are fetched automatically during CMake configuration using the pinned versions in [`vanilla-mappings/versions.json`](../versions.json).
+Block metadata and generated C++ headers are fetched automatically during CMake configuration using the pinned versions in [`cli/data/versions.json`](../../cli/data/versions.json) (mirrored in [`nbt-to-mcstructure/versions.json`](../../nbt-to-mcstructure/versions.json)).
 
 Sources:
 
@@ -15,7 +15,7 @@ Check whether newer compatible upstream versions (latest Bedrock preview and lat
 python vanilla-mappings/scripts/generate_vanilla_data.py --check
 ```
 
-Update `vanilla-mappings/versions.json` to the latest compatible upstream versions:
+Update `cli/data/versions.json` and `nbt-to-mcstructure/versions.json` to the latest compatible upstream versions (preserving unrelated keys such as `blockstates`):
 
 ```bash
 python vanilla-mappings/scripts/generate_vanilla_data.py --update --no-generate

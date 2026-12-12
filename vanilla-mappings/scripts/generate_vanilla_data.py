@@ -14,6 +14,7 @@ BEDROCK_BLOCKS_URL = "https://raw.githubusercontent.com/Mojang/bedrock-samples/{
 CHUNKER_JAVA_API_URL = "https://api.github.com/repos/HiveGamesOSS/Chunker/contents/cli/data/java"
 CHUNKER_JAVA_RAW_URL = "https://raw.githubusercontent.com/HiveGamesOSS/Chunker/main/cli/data/java/{version}/{filename}"
 VERSION_RE = re.compile(r"^\d+(?:\.\d+)+$")
+METADATA_KEYS = ("bedrock", "bedrock_tag", "java", "java_definitions")
 
 
 def fetch_bytes(url: str) -> bytes:
@@ -142,6 +143,14 @@ def write_if_changed(path: Path, content: str) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8", newline="\n")
     return True
+
+
+def update_versions_json(path: Path, versions: dict[str, str]) -> None:
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    data["blocksJ2B"] = versions["bedrock"]
+    for key in METADATA_KEYS:
+        data[key] = versions[key]
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8", newline="\n")
 
 
 def cpp_escape(value: str) -> str:
@@ -349,17 +358,31 @@ def generate_java_block_types(
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
+    repo_root = root.parent
+    default_versions_file = repo_root / "cli" / "data" / "versions.json"
+    default_regolith_versions_file = repo_root / "nbt-to-mcstructure" / "versions.json"
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=root / "out" / "data")
     parser.add_argument("--generated-dir", type=Path, default=root / "out" / "generated")
-    parser.add_argument("--versions-file", type=Path, default=root / "versions.json")
+    parser.add_argument("--versions-file", type=Path, default=None)
+    parser.add_argument("--regolith-versions-file", type=Path, default=None)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--no-generate", action="store_true")
     args = parser.parse_args()
 
+    versions_file = args.versions_file or default_versions_file
+    if args.regolith_versions_file is not None:
+        regolith_versions_file = args.regolith_versions_file
+    elif args.versions_file is None:
+        regolith_versions_file = default_regolith_versions_file
+    else:
+        regolith_versions_file = None
+
     if args.check:
-        current = json.loads(args.versions_file.read_text(encoding="utf-8")) if args.versions_file.exists() else {}
+        raw = json.loads(versions_file.read_text(encoding="utf-8")) if versions_file.exists() else {}
+        current = {key: raw[key] for key in METADATA_KEYS if key in raw}
         latest = discover_latest_versions()
         print(f"Current: {json.dumps(current)}")
         print(f"Latest:  {json.dumps(latest)}")
@@ -371,12 +394,16 @@ def main() -> None:
 
     if args.update:
         versions = discover_latest_versions()
-        args.versions_file.write_text(json.dumps(versions, indent=2) + "\n", encoding="utf-8", newline="\n")
-        print(f"Updated {args.versions_file}: {json.dumps(versions)}")
+        update_versions_json(versions_file, versions)
+        print(f"Updated {versions_file}: {json.dumps(versions)}")
+        if regolith_versions_file is not None:
+            update_versions_json(regolith_versions_file, versions)
+            print(f"Updated {regolith_versions_file}: {json.dumps(versions)}")
         if args.no_generate:
             return
     else:
-        versions = json.loads(args.versions_file.read_text(encoding="utf-8"))
+        raw = json.loads(versions_file.read_text(encoding="utf-8"))
+        versions = {key: raw[key] for key in METADATA_KEYS}
 
     bedrock_data, java_data, known_types = ensure_data_files(versions, args.data_dir)
 

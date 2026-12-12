@@ -646,11 +646,16 @@ void writeJsonFile(const std::filesystem::path& path, const nlohmann::ordered_js
     out << content.dump(2);
 }
 
-void updateVersionsFile(const std::filesystem::path& path, const std::string& bedrockVersion) {
+void updateVersionsFile(const std::filesystem::path& path, const nlohmann::ordered_json& sourceVersions) {
     nlohmann::ordered_json versions = std::filesystem::exists(path)
         ? readOrderedJsonFile(path)
         : nlohmann::ordered_json::object();
-    versions["blocksJ2B"] = bedrockVersion;
+    versions["blocksJ2B"] = sourceVersions.at("bedrock");
+    for (const char* key : {"bedrock", "bedrock_tag", "java", "java_definitions"}) {
+        if (sourceVersions.contains(key)) {
+            versions[key] = sourceVersions.at(key);
+        }
+    }
     writeJsonFile(path, versions);
 }
 
@@ -676,9 +681,10 @@ int main(int argc, char* argv[]) {
     writeJsonFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2B);
     writeJsonFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2B);
 
-    const std::string bedrockVersion = readOrderedJsonFile(mappingsRoot / "versions.json").at("bedrock").get<std::string>();
-    updateVersionsFile(repoRoot / "cli" / "data" / "versions.json", bedrockVersion);
-    updateVersionsFile(repoRoot / "nbt-to-mcstructure" / "versions.json", bedrockVersion);
+    const std::filesystem::path cliVersionsPath = repoRoot / "cli" / "data" / "versions.json";
+    const nlohmann::ordered_json sourceVersions = readOrderedJsonFile(cliVersionsPath);
+    updateVersionsFile(cliVersionsPath, sourceVersions);
+    updateVersionsFile(repoRoot / "nbt-to-mcstructure" / "versions.json", sourceVersions);
 
     std::cout << "Java blocks: " << data.javaBlocks.size()
               << ", Java properties: " << javaProps.size()

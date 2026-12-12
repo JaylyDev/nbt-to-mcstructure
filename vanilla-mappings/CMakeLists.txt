@@ -24,8 +24,9 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 set(VANILLA_DATA_DIR "${CMAKE_BINARY_DIR}/data")
 set(VANILLA_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+set(VANILLA_VERSIONS_FILE "${PROJECT_SOURCE_DIR}/../cli/data/versions.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${PROJECT_SOURCE_DIR}/versions.json"
+    "${VANILLA_VERSIONS_FILE}"
     "${PROJECT_SOURCE_DIR}/scripts/generate_vanilla_data.py"
 )
 execute_process(
@@ -33,7 +34,7 @@ execute_process(
         "${PROJECT_SOURCE_DIR}/scripts/generate_vanilla_data.py"
         --data-dir "${VANILLA_DATA_DIR}"
         --generated-dir "${VANILLA_GENERATED_DIR}"
-        --versions-file "${PROJECT_SOURCE_DIR}/versions.json"
+        --versions-file "${VANILLA_VERSIONS_FILE}"
     RESULT_VARIABLE VANILLA_DATA_RESULT
 )
 if(NOT VANILLA_DATA_RESULT EQUAL 0)
