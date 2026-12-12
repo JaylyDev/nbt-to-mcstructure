@@ -11,9 +11,9 @@ JavaTallFlowerProperties JavaTallFlowerProperties::fromMap(const JavaPropertiesM
     };
 }
 
-BedrockBlock TallFlowerTypeConverter::convertTyped(const std::string& id, const JavaTallFlowerProperties& /*properties*/) const {
+BedrockBlock TallFlowerTypeConverter::convertTyped(const std::string& id, const JavaTallFlowerProperties& properties) const {
     BedrockTallFlowerProperties state{};
-    // implement
+    state.upper_block_bit = (properties.half == "upper");
     return toBedrockBlock(id, state);
 }
 

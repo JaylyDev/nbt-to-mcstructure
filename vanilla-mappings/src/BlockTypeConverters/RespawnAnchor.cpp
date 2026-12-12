@@ -10,9 +10,9 @@ JavaRespawnAnchorProperties JavaRespawnAnchorProperties::fromMap(const JavaPrope
     };
 }
 
-BedrockBlock RespawnAnchorTypeConverter::convertTyped(const std::string& id, const JavaRespawnAnchorProperties& /*properties*/) const {
+BedrockBlock RespawnAnchorTypeConverter::convertTyped(const std::string& id, const JavaRespawnAnchorProperties& properties) const {
     BedrockRespawnAnchorProperties state{};
-    // implement
+    state.respawn_anchor_charge = properties.charges.empty() ? IntRange<0, 4>{0} : parseIntRange<0, 4>(properties.charges);
     return toBedrockBlock(id, state);
 }
 

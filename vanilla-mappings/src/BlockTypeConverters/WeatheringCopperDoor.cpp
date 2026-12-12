@@ -15,9 +15,22 @@ JavaWeatheringCopperDoorProperties JavaWeatheringCopperDoorProperties::fromMap(c
     };
 }
 
-BedrockBlock WeatheringCopperDoorTypeConverter::convertTyped(const std::string& id, const JavaWeatheringCopperDoorProperties& /*properties*/) const {
+BedrockBlock WeatheringCopperDoorTypeConverter::convertTyped(const std::string& id, const JavaWeatheringCopperDoorProperties& properties) const {
     BedrockWeatheringCopperDoorProperties state{};
-    // implement
+    state.minecraft_cardinal_direction = "south";
+    if (properties.facing == "north") {
+        state.minecraft_cardinal_direction = "east";
+    } else if (properties.facing == "east") {
+        state.minecraft_cardinal_direction = "south";
+    } else if (properties.facing == "south") {
+        state.minecraft_cardinal_direction = "west";
+    } else if (properties.facing == "west") {
+        state.minecraft_cardinal_direction = "north";
+    }
+
+    state.door_hinge_bit = (properties.hinge == "right");
+    state.open_bit = (properties.open == "true");
+    state.upper_block_bit = (properties.half == "upper");
     return toBedrockBlock(id, state);
 }
 

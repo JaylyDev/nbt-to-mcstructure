@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/Potato.h"
 
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 using BedrockPotatoProperties = PotatoesStates;
 
@@ -10,9 +11,9 @@ JavaPotatoProperties JavaPotatoProperties::fromMap(const JavaPropertiesMap& prop
     };
 }
 
-BedrockBlock PotatoTypeConverter::convertTyped(const std::string& id, const JavaPotatoProperties& /*properties*/) const {
+BedrockBlock PotatoTypeConverter::convertTyped(const std::string& id, const JavaPotatoProperties& properties) const {
     BedrockPotatoProperties state{};
-    // implement
+    state.growth = properties.age.empty() ? IntRange<0, 7>{0} : parseIntRange<0, 7>(properties.age);
     return toBedrockBlock(id, state);
 }
 

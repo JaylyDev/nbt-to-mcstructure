@@ -11,10 +11,10 @@ JavaLightProperties JavaLightProperties::fromMap(const JavaPropertiesMap& props)
     };
 }
 
-BedrockBlock LightTypeConverter::convertTyped(const std::string& id, const JavaLightProperties& /*properties*/) const {
+BedrockBlock LightTypeConverter::convertTyped(const std::string& /*id*/, const JavaLightProperties& properties) const {
+    const int levelVal = properties.level.empty() ? 0 : parseIntRange<0, 15>(properties.level).value();
     BedrockLightProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    return toBedrockBlock("minecraft:light_block_" + std::to_string(levelVal), state);
 }
 
 BedrockBlock LightTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

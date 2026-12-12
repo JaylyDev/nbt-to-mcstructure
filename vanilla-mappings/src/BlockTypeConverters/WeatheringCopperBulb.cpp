@@ -12,9 +12,10 @@ JavaWeatheringCopperBulbProperties JavaWeatheringCopperBulbProperties::fromMap(c
     };
 }
 
-BedrockBlock WeatheringCopperBulbTypeConverter::convertTyped(const std::string& id, const JavaWeatheringCopperBulbProperties& /*properties*/) const {
+BedrockBlock WeatheringCopperBulbTypeConverter::convertTyped(const std::string& id, const JavaWeatheringCopperBulbProperties& properties) const {
     BedrockWeatheringCopperBulbProperties state{};
-    // implement
+    state.lit = (properties.lit == "true");
+    state.powered_bit = (properties.powered == "true");
     return toBedrockBlock(id, state);
 }
 

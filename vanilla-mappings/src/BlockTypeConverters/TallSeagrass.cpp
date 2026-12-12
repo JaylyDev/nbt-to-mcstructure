@@ -2,7 +2,7 @@
 #include "Data/VanillaData.h"
 
 namespace {
-using BedrockTallSeagrassProperties = EmptyStates;
+using BedrockTallSeagrassProperties = SeagrassStates;
 }
 
 JavaTallSeagrassProperties JavaTallSeagrassProperties::fromMap(const JavaPropertiesMap& props) {
@@ -11,10 +11,10 @@ JavaTallSeagrassProperties JavaTallSeagrassProperties::fromMap(const JavaPropert
     };
 }
 
-BedrockBlock TallSeagrassTypeConverter::convertTyped(const std::string& id, const JavaTallSeagrassProperties& /*properties*/) const {
+BedrockBlock TallSeagrassTypeConverter::convertTyped(const std::string& /*id*/, const JavaTallSeagrassProperties& properties) const {
     BedrockTallSeagrassProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    state.sea_grass_type = (properties.half == "upper") ? "double_top" : "double_bot";
+    return toBedrockBlock("minecraft:seagrass", state);
 }
 
 BedrockBlock TallSeagrassTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

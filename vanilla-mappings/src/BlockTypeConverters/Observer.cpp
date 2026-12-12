@@ -11,9 +11,10 @@ JavaObserverProperties JavaObserverProperties::fromMap(const JavaPropertiesMap& 
     };
 }
 
-BedrockBlock ObserverTypeConverter::convertTyped(const std::string& id, const JavaObserverProperties& /*properties*/) const {
+BedrockBlock ObserverTypeConverter::convertTyped(const std::string& id, const JavaObserverProperties& properties) const {
     BedrockObserverProperties state{};
-    // implement
+    state.minecraft_facing_direction = properties.facing.empty() ? "down" : properties.facing;
+    state.powered_bit = (properties.powered == "true");
     return toBedrockBlock(id, state);
 }
 

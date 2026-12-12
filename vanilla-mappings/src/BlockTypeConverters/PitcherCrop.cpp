@@ -11,9 +11,20 @@ JavaPitcherCropProperties JavaPitcherCropProperties::fromMap(const JavaPropertie
     };
 }
 
-BedrockBlock PitcherCropTypeConverter::convertTyped(const std::string& id, const JavaPitcherCropProperties& /*properties*/) const {
+BedrockBlock PitcherCropTypeConverter::convertTyped(const std::string& id, const JavaPitcherCropProperties& properties) const {
     BedrockPitcherCropProperties state{};
-    // implement
+    state.upper_block_bit = (properties.half == "upper");
+    if (properties.age == "0") {
+        state.growth = 0;
+    } else if (properties.age == "1") {
+        state.growth = 1;
+    } else if (properties.age == "2") {
+        state.growth = 3;
+    } else if (properties.age == "3") {
+        state.growth = 5;
+    } else if (properties.age == "4") {
+        state.growth = 7;
+    }
     return toBedrockBlock(id, state);
 }
 

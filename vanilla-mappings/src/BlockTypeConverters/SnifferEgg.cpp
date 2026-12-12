@@ -10,9 +10,15 @@ JavaSnifferEggProperties JavaSnifferEggProperties::fromMap(const JavaPropertiesM
     };
 }
 
-BedrockBlock SnifferEggTypeConverter::convertTyped(const std::string& id, const JavaSnifferEggProperties& /*properties*/) const {
+BedrockBlock SnifferEggTypeConverter::convertTyped(const std::string& id, const JavaSnifferEggProperties& properties) const {
     BedrockSnifferEggProperties state{};
-    // implement
+    if (properties.hatch == "1") {
+        state.cracked_state = "cracked";
+    } else if (properties.hatch == "2") {
+        state.cracked_state = "max_cracked";
+    } else {
+        state.cracked_state = "no_cracks";
+    }
     return toBedrockBlock(id, state);
 }
 

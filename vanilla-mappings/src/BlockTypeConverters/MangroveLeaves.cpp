@@ -12,9 +12,10 @@ JavaMangroveLeavesProperties JavaMangroveLeavesProperties::fromMap(const JavaPro
     };
 }
 
-BedrockBlock MangroveLeavesTypeConverter::convertTyped(const std::string& id, const JavaMangroveLeavesProperties& /*properties*/) const {
+BedrockBlock MangroveLeavesTypeConverter::convertTyped(const std::string& id, const JavaMangroveLeavesProperties& properties) const {
     BedrockMangroveLeavesProperties state{};
-    // implement
+    state.persistent_bit = (properties.persistent == "true");
+    state.update_bit = false;
     return toBedrockBlock(id, state);
 }
 

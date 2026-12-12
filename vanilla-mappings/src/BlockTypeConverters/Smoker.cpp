@@ -11,9 +11,12 @@ JavaSmokerProperties JavaSmokerProperties::fromMap(const JavaPropertiesMap& prop
     };
 }
 
-BedrockBlock SmokerTypeConverter::convertTyped(const std::string& id, const JavaSmokerProperties& /*properties*/) const {
+BedrockBlock SmokerTypeConverter::convertTyped(const std::string& id, const JavaSmokerProperties& properties) const {
     BedrockSmokerProperties state{};
-    // implement
+    state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
+    if (properties.lit == "true") {
+        return toBedrockBlock("minecraft:lit_smoker", state);
+    }
     return toBedrockBlock(id, state);
 }
 

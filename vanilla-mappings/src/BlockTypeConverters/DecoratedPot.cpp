@@ -21,12 +21,11 @@ BedrockBlock DecoratedPotTypeConverter::convertTyped(const std::string& id, cons
     } else if (properties.facing == "south") {
         state.direction = 2;
     } else if (properties.facing == "east") {
-        state.direction = 3;
-    } else if (properties.facing == "west") {
         state.direction = 1;
+    } else if (properties.facing == "west") {
+        state.direction = 3;
     }
 
-    // implement
     return toBedrockBlock(id, state);
 }
 

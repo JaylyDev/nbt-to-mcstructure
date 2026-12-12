@@ -10,9 +10,9 @@ JavaStructureProperties JavaStructureProperties::fromMap(const JavaPropertiesMap
     };
 }
 
-BedrockBlock StructureTypeConverter::convertTyped(const std::string& id, const JavaStructureProperties& /*properties*/) const {
+BedrockBlock StructureTypeConverter::convertTyped(const std::string& id, const JavaStructureProperties& properties) const {
     BedrockStructureProperties state{};
-    // implement
+    state.structure_block_type = properties.mode.empty() ? "data" : properties.mode;
     return toBedrockBlock(id, state);
 }
 

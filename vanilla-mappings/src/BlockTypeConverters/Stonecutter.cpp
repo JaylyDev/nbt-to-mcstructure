@@ -2,7 +2,7 @@
 
 #include "Data/VanillaData.h"
 
-using BedrockStonecutterProperties = EmptyStates;
+using BedrockStonecutterProperties = StonecutterBlockStates;
 
 JavaStonecutterProperties JavaStonecutterProperties::fromMap(const JavaPropertiesMap& props) {
     return {
@@ -10,10 +10,10 @@ JavaStonecutterProperties JavaStonecutterProperties::fromMap(const JavaPropertie
     };
 }
 
-BedrockBlock StonecutterTypeConverter::convertTyped(const std::string& id, const JavaStonecutterProperties& /*properties*/) const {
+BedrockBlock StonecutterTypeConverter::convertTyped(const std::string& /*id*/, const JavaStonecutterProperties& properties) const {
     BedrockStonecutterProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
+    return toBedrockBlock("minecraft:stonecutter_block", state);
 }
 
 BedrockBlock StonecutterTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

@@ -12,9 +12,10 @@ JavaSculkShriekerProperties JavaSculkShriekerProperties::fromMap(const JavaPrope
     };
 }
 
-BedrockBlock SculkShriekerTypeConverter::convertTyped(const std::string& id, const JavaSculkShriekerProperties& /*properties*/) const {
+BedrockBlock SculkShriekerTypeConverter::convertTyped(const std::string& id, const JavaSculkShriekerProperties& properties) const {
     BedrockSculkShriekerProperties state{};
-    // implement
+    state.active = (properties.shrieking == "true");
+    state.can_summon = (properties.can_summon == "true");
     return toBedrockBlock(id, state);
 }
 

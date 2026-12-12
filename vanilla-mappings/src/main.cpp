@@ -114,6 +114,8 @@
 #include "BlockTypeConverters/PressurePlate.h"
 #include "BlockTypeConverters/Pumpkin.h"
 #include "BlockTypeConverters/Rails.h"
+#include "BlockTypeConverters/RedstoneLamp.h"
+#include "BlockTypeConverters/RedstoneOre.h"
 #include "BlockTypeConverters/RedstoneTorch.h"
 #include "BlockTypeConverters/RedstoneWire.h"
 #include "BlockTypeConverters/Repeater.h"
@@ -134,6 +136,7 @@
 #include "BlockTypeConverters/SmallDripleaf.h"
 #include "BlockTypeConverters/Smoker.h"
 #include "BlockTypeConverters/SnifferEgg.h"
+#include "BlockTypeConverters/SnowLayer.h"
 #include "BlockTypeConverters/Stairs.h"
 #include "BlockTypeConverters/Stem.h"
 #include "BlockTypeConverters/Stonecutter.h"
@@ -261,7 +264,7 @@ nlohmann::ordered_json createBlocksJ2B(
         const auto& converter = convIt->second;
         for (const auto& state : block.states) {
             const BedrockBlock bedrockBlock = converter->convert(blockId, state.properties);
-            if (!bedrockItemNames.contains(bedrockBlock.name)) {
+            if (!bedrockItemNames.contains(bedrockBlock.name) && !getUnobtainableBlocks().contains(bedrockBlock.name)) {
                 std::cerr << "[BlockJ2B] No bedrock block found for block id '" << blockId
                           << "' (" << blockType << ")\n";
                 continue;
@@ -495,6 +498,8 @@ ConverterMap buildConverterRegistry() {
         {"minecraft:pointed_dripstone", std::make_shared<PointedDripstoneTypeConverter>()},
         {"minecraft:potato", std::make_shared<PotatoTypeConverter>()},
         {"minecraft:potent_sulfur", std::make_shared<PotentSulfurTypeConverter>()},
+        {"minecraft:redstone_lamp", std::make_shared<RedstoneLampTypeConverter>()},
+        {"minecraft:redstone_ore", std::make_shared<RedstoneOreTypeConverter>()},
         {"minecraft:redstone_torch", std::make_shared<RedstoneTorchTypeConverter>()},
         {"minecraft:repeater", std::make_shared<RepeaterTypeConverter>()},
         {"minecraft:multiface", std::make_shared<MultifaceTypeConverter>()},
@@ -510,6 +515,7 @@ ConverterMap buildConverterRegistry() {
         {"minecraft:small_dripleaf", std::make_shared<SmallDripleafTypeConverter>()},
         {"minecraft:smoker", std::make_shared<SmokerTypeConverter>()},
         {"minecraft:sniffer_egg", std::make_shared<SnifferEggTypeConverter>()},
+        {"minecraft:snow_layer", std::make_shared<SnowLayerTypeConverter>()},
         {"minecraft:stonecutter", std::make_shared<StonecutterTypeConverter>()},
         {"minecraft:structure", std::make_shared<StructureTypeConverter>()},
         {"minecraft:sugar_cane", std::make_shared<SugarCaneTypeConverter>()},
@@ -567,7 +573,6 @@ ConverterMap buildConverterRegistry() {
         {"minecraft:base_coral_plant", empty},
         {"minecraft:dead_bush", empty},
         {"minecraft:dirt_path", empty},
-        {"minecraft:redstone_ore", empty},
         {"minecraft:dragon_egg", empty},
         {"minecraft:enchantment_table", empty},
         {"minecraft:end_gateway", empty},
@@ -595,13 +600,11 @@ ConverterMap buildConverterRegistry() {
         {"minecraft:netherrack", empty},
         {"minecraft:powder_snow", empty},
         {"minecraft:powered", empty},
-        {"minecraft:redstone_lamp", empty},
         {"minecraft:rooted_dirt", empty},
         {"minecraft:sculk", empty},
         {"minecraft:seagrass", empty},
         {"minecraft:slime", empty},
         {"minecraft:smithing_table", empty},
-        {"minecraft:snow_layer", empty},
         {"minecraft:soul_fire", empty},
         {"minecraft:soul_sand", empty},
         {"minecraft:spawner", empty},

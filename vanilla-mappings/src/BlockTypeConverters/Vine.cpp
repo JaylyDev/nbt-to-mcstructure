@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Vine.h"
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 namespace {
 using BedrockVineProperties = VineStates;
@@ -15,9 +16,14 @@ JavaVineProperties JavaVineProperties::fromMap(const JavaPropertiesMap& props) {
     };
 }
 
-BedrockBlock VineTypeConverter::convertTyped(const std::string& id, const JavaVineProperties& /*properties*/) const {
+BedrockBlock VineTypeConverter::convertTyped(const std::string& id, const JavaVineProperties& properties) const {
     BedrockVineProperties state{};
-    // implement
+    int bits = 0;
+    if (properties.south == "true") bits += 1;
+    if (properties.west == "true") bits += 2;
+    if (properties.north == "true") bits += 4;
+    if (properties.east == "true") bits += 8;
+    state.vine_direction_bits = IntRange<0, 15>::fromRuntime(bits);
     return toBedrockBlock(id, state);
 }
 

@@ -19,8 +19,49 @@ BedrockBlock HugeMushroomTypeConverter::convertTyped(const std::string& id, cons
     BedrockHugeMushroomProperties state{};
     state.huge_mushroom_bits = 0;
 
-    if (properties.down == "true" || (properties.east == "true" && properties.north == "true" && properties.south == "true")) {
-        state.huge_mushroom_bits = 14;
+    const bool n = (properties.north == "true");
+    const bool s = (properties.south == "true");
+    const bool w = (properties.west == "true");
+    const bool e = (properties.east == "true");
+    const bool u = (properties.up == "true");
+    const bool d = (properties.down == "true");
+
+    if (id == "minecraft:mushroom_stem") {
+        if (!n && !s && !w && !e && !u && !d) {
+            state.huge_mushroom_bits = 0;
+        } else if (!u && !d) {
+            state.huge_mushroom_bits = 10;
+        } else {
+            state.huge_mushroom_bits = 15;
+        }
+    } else {
+        if (!n && !s && !w && !e && !u && !d) {
+            state.huge_mushroom_bits = 0;
+        } else if ((n && s && w && e && u) || (!n && !s && !w && !e && !u && d)) {
+            state.huge_mushroom_bits = 14;
+        } else if (n) {
+            if (w) {
+                state.huge_mushroom_bits = 1;
+            } else if (e) {
+                state.huge_mushroom_bits = 3;
+            } else {
+                state.huge_mushroom_bits = 2;
+            }
+        } else if (s) {
+            if (w) {
+                state.huge_mushroom_bits = 7;
+            } else if (e) {
+                state.huge_mushroom_bits = 9;
+            } else {
+                state.huge_mushroom_bits = 8;
+            }
+        } else if (w) {
+            state.huge_mushroom_bits = 4;
+        } else if (e) {
+            state.huge_mushroom_bits = 6;
+        } else {
+            state.huge_mushroom_bits = 5;
+        }
     }
 
     return toBedrockBlock(id, state);

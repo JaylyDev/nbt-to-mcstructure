@@ -25,6 +25,8 @@ BedrockBlock PistonTypeConverter::convertTyped(const std::string& id, const Java
         states.facing_direction = 5;
     } else if (properties.facing == "east") {
         states.facing_direction = 4;
+    } else if (properties.facing == "up") {
+        states.facing_direction = 1;
     }
 
     if (properties.type == "sticky") {

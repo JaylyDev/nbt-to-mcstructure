@@ -12,9 +12,18 @@ JavaLeverProperties JavaLeverProperties::fromMap(const JavaPropertiesMap& props)
     };
 }
 
-BedrockBlock LeverTypeConverter::convertTyped(const std::string& id, const JavaLeverProperties& /*properties*/) const {
+BedrockBlock LeverTypeConverter::convertTyped(const std::string& id, const JavaLeverProperties& properties) const {
     BedrockLeverProperties state{};
-    // implement
+    state.open_bit = (properties.powered == "true");
+    if (properties.face == "wall") {
+        if (!properties.facing.empty()) {
+            state.lever_direction = properties.facing;
+        }
+    } else if (properties.face == "floor") {
+        state.lever_direction = (properties.facing == "north" || properties.facing == "south") ? "up_north_south" : "up_east_west";
+    } else if (properties.face == "ceiling") {
+        state.lever_direction = (properties.facing == "north" || properties.facing == "south") ? "down_north_south" : "down_east_west";
+    }
     return toBedrockBlock(id, state);
 }
 

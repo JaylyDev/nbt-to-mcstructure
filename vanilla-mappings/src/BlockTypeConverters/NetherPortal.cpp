@@ -2,7 +2,7 @@
 
 #include "Data/VanillaData.h"
 
-using BedrockNetherPortalProperties = EmptyStates;
+using BedrockNetherPortalProperties = PortalStates;
 
 JavaNetherPortalProperties JavaNetherPortalProperties::fromMap(const JavaPropertiesMap& props) {
     return {
@@ -10,10 +10,10 @@ JavaNetherPortalProperties JavaNetherPortalProperties::fromMap(const JavaPropert
     };
 }
 
-BedrockBlock NetherPortalTypeConverter::convertTyped(const std::string& id, const JavaNetherPortalProperties& /*properties*/) const {
+BedrockBlock NetherPortalTypeConverter::convertTyped(const std::string& /*id*/, const JavaNetherPortalProperties& properties) const {
     BedrockNetherPortalProperties state{};
-    // implement
-    return toBedrockBlock(id, state);
+    state.portal_axis = properties.axis.empty() ? "unknown" : properties.axis;
+    return toBedrockBlock("minecraft:portal", state);
 }
 
 BedrockBlock NetherPortalTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

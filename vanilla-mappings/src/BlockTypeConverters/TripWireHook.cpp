@@ -13,9 +13,19 @@ JavaTripWireHookProperties JavaTripWireHookProperties::fromMap(const JavaPropert
     };
 }
 
-BedrockBlock TripWireHookTypeConverter::convertTyped(const std::string& id, const JavaTripWireHookProperties& /*properties*/) const {
+BedrockBlock TripWireHookTypeConverter::convertTyped(const std::string& id, const JavaTripWireHookProperties& properties) const {
     BedrockTripWireHookProperties state{};
-    // implement
+    state.attached_bit = (properties.attached == "true");
+    state.powered_bit = (properties.powered == "true");
+    if (properties.facing == "south") {
+        state.direction = 0;
+    } else if (properties.facing == "west") {
+        state.direction = 1;
+    } else if (properties.facing == "north") {
+        state.direction = 2;
+    } else if (properties.facing == "east") {
+        state.direction = 3;
+    }
     return toBedrockBlock(id, state);
 }
 

@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/SeaPickle.h"
 
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 using BedrockSeaPickleProperties = SeaPickleStates;
 
@@ -11,9 +12,11 @@ JavaSeaPickleProperties JavaSeaPickleProperties::fromMap(const JavaPropertiesMap
     };
 }
 
-BedrockBlock SeaPickleTypeConverter::convertTyped(const std::string& id, const JavaSeaPickleProperties& /*properties*/) const {
+BedrockBlock SeaPickleTypeConverter::convertTyped(const std::string& id, const JavaSeaPickleProperties& properties) const {
     BedrockSeaPickleProperties state{};
-    // implement
+    const int picklesVal = properties.pickles.empty() ? 1 : parseIntRange<1, 4>(properties.pickles).value();
+    state.cluster_count = IntRange<0, 3>::fromRuntime(picklesVal - 1);
+    state.dead_bit = (properties.waterlogged != "true");
     return toBedrockBlock(id, state);
 }
 

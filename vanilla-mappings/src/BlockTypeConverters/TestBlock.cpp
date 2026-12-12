@@ -11,9 +11,9 @@ JavaTestBlockProperties JavaTestBlockProperties::fromMap(const JavaPropertiesMap
     };
 }
 
-BedrockBlock TestBlockTypeConverter::convertTyped(const std::string& id, const JavaTestBlockProperties& /*properties*/) const {
+BedrockBlock TestBlockTypeConverter::convertTyped(const std::string& /*id*/, const JavaTestBlockProperties& /*properties*/) const {
     BedrockTestBlockProperties state{};
-    return toBedrockBlock(id, state);
+    return toBedrockBlock("minecraft:unknown", state);
 }
 
 BedrockBlock TestBlockTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {

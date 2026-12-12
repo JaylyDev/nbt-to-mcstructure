@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/TorchflowerCrop.h"
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 namespace {
 using BedrockTorchflowerCropProperties = TorchflowerCropStates;
@@ -11,9 +12,9 @@ JavaTorchflowerCropProperties JavaTorchflowerCropProperties::fromMap(const JavaP
     };
 }
 
-BedrockBlock TorchflowerCropTypeConverter::convertTyped(const std::string& id, const JavaTorchflowerCropProperties& /*properties*/) const {
+BedrockBlock TorchflowerCropTypeConverter::convertTyped(const std::string& id, const JavaTorchflowerCropProperties& properties) const {
     BedrockTorchflowerCropProperties state{};
-    // implement
+    state.growth = (properties.age == "1") ? IntRange<0, 7>{4} : IntRange<0, 7>{0};
     return toBedrockBlock(id, state);
 }
 

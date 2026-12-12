@@ -28,9 +28,9 @@ BedrockBlock BambooStalkTypeConverter::convertTyped(const std::string& id, const
         states.bamboo_leaf_size = "large_leaves";
     }
 
-    if (properties.stage == "0") {
+    if (properties.age == "0") {
         states.bamboo_stalk_thickness = "thin";
-    } else if (properties.stage == "1") {
+    } else if (properties.age == "1") {
         states.bamboo_stalk_thickness = "thick";
     }
 

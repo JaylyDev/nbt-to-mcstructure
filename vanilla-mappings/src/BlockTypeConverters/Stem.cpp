@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/Stem.h"
 
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 using BedrockStemProperties = MelonStemStates;
 
@@ -10,9 +11,10 @@ JavaStemProperties JavaStemProperties::fromMap(const JavaPropertiesMap& props) {
     };
 }
 
-BedrockBlock StemTypeConverter::convertTyped(const std::string& id, const JavaStemProperties& /*properties*/) const {
+BedrockBlock StemTypeConverter::convertTyped(const std::string& id, const JavaStemProperties& properties) const {
     BedrockStemProperties state{};
-    // implement
+    state.facing_direction = 0;
+    state.growth = properties.age.empty() ? IntRange<0, 7>{0} : parseIntRange<0, 7>(properties.age);
     return toBedrockBlock(id, state);
 }
 

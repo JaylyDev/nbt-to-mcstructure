@@ -12,9 +12,11 @@ JavaScaffoldingProperties JavaScaffoldingProperties::fromMap(const JavaPropertie
     };
 }
 
-BedrockBlock ScaffoldingTypeConverter::convertTyped(const std::string& id, const JavaScaffoldingProperties& /*properties*/) const {
+BedrockBlock ScaffoldingTypeConverter::convertTyped(const std::string& id, const JavaScaffoldingProperties& properties) const {
     BedrockScaffoldingProperties state{};
-    // implement
+    state.bottom = (properties.bottom == "true");
+    state.stability = properties.distance.empty() ? IntRange<0, 7>{0} : parseIntRange<0, 7>(properties.distance);
+    state.stability_check = true;
     return toBedrockBlock(id, state);
 }
 

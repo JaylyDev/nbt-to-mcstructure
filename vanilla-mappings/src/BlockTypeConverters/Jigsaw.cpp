@@ -17,7 +17,7 @@ BedrockBlock JigsawTypeConverter::convertTyped(const std::string& id, const Java
 
     if (properties.orientation == "down_east") {
         state.facing_direction = 0;
-        state.rotation = 1;
+        state.rotation = 3;
     } else if (properties.orientation == "down_north") {
         state.facing_direction = 0;
         state.rotation = 0;
@@ -26,7 +26,7 @@ BedrockBlock JigsawTypeConverter::convertTyped(const std::string& id, const Java
         state.rotation = 2;
     } else if (properties.orientation == "down_west") {
         state.facing_direction = 0;
-        state.rotation = 3;
+        state.rotation = 1;
     } else if (properties.orientation == "up_east") {
         state.facing_direction = 1;
         state.rotation = 1;

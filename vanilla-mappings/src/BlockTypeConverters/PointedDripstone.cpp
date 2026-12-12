@@ -12,9 +12,12 @@ JavaPointedDripstoneProperties JavaPointedDripstoneProperties::fromMap(const Jav
     };
 }
 
-BedrockBlock PointedDripstoneTypeConverter::convertTyped(const std::string& id, const JavaPointedDripstoneProperties& /*properties*/) const {
+BedrockBlock PointedDripstoneTypeConverter::convertTyped(const std::string& id, const JavaPointedDripstoneProperties& properties) const {
     BedrockPointedDripstoneProperties state{};
-    // implement
+    state.dripstone_thickness = (properties.thickness == "tip_merge")
+        ? "merge"
+        : (properties.thickness.empty() ? "tip" : properties.thickness);
+    state.hanging = (properties.vertical_direction == "down");
     return toBedrockBlock(id, state);
 }
 

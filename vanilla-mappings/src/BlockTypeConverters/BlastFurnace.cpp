@@ -16,7 +16,9 @@ JavaBlastFurnaceProperties JavaBlastFurnaceProperties::fromMap(const JavaPropert
 BedrockBlock BlastFurnaceTypeConverter::convertTyped(const std::string& id, const JavaBlastFurnaceProperties& properties) const {
     BedrockBlastFurnaceProperties state;
     state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
-    // implement
+    if (properties.lit == "true") {
+        return toBedrockBlock("minecraft:lit_blast_furnace", state);
+    }
     return toBedrockBlock(id, state);
 }
 

@@ -12,14 +12,13 @@ JavaCaveVinesPlantProperties JavaCaveVinesPlantProperties::fromMap(const JavaPro
     };
 }
 
-BedrockBlock CaveVinesPlantTypeConverter::convertTyped(const std::string& id, const JavaCaveVinesPlantProperties& properties) const {
+BedrockBlock CaveVinesPlantTypeConverter::convertTyped(const std::string& /*id*/, const JavaCaveVinesPlantProperties& properties) const {
     BedrockCaveVinesPlantProperties state;
     state.growing_plant_age = 0;
-    // implement
     if (properties.berries == "true") {
         return toBedrockBlock("minecraft:cave_vines_body_with_berries", state);
     }
-    return toBedrockBlock(id, state);
+    return toBedrockBlock("minecraft:cave_vines", state);
 }
 
 BedrockBlock CaveVinesPlantTypeConverter::convert(const std::string& id, const JavaPropertiesMap& properties) const {
