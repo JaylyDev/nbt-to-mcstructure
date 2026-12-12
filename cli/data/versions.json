@@ -1,4 +1,8 @@
 {
   "blockstates": "1.26.70.26",
-  "blocksJ2B": "1.26.30"
+  "blocksJ2B": "1.27.0.22",
+  "bedrock": "1.27.0.22",
+  "bedrock_tag": "v1.27.0.22-preview",
+  "java": "26.4",
+  "java_definitions": "26.2"
 }
