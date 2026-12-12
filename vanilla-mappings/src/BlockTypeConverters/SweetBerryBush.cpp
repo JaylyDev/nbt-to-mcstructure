@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/SweetBerryBush.h"
 
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 using BedrockSweetBerryBushProperties = SweetBerryBushStates;
 
@@ -10,9 +11,9 @@ JavaSweetBerryBushProperties JavaSweetBerryBushProperties::fromMap(const JavaPro
     };
 }
 
-BedrockBlock SweetBerryBushTypeConverter::convertTyped(const std::string& id, const JavaSweetBerryBushProperties& /*properties*/) const {
+BedrockBlock SweetBerryBushTypeConverter::convertTyped(const std::string& id, const JavaSweetBerryBushProperties& properties) const {
     BedrockSweetBerryBushProperties state{};
-    // implement
+    state.growth = properties.age.empty() ? IntRange<0, 7>{0} : parseIntRange<0, 7>(properties.age);
     return toBedrockBlock(id, state);
 }
 

@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/NetherWart.h"
 
 #include "Data/VanillaData.h"
+#include "Types/IntRange.h"
 
 using BedrockNetherWartProperties = NetherWartStates;
 
@@ -10,9 +11,9 @@ JavaNetherWartProperties JavaNetherWartProperties::fromMap(const JavaPropertiesM
     };
 }
 
-BedrockBlock NetherWartTypeConverter::convertTyped(const std::string& id, const JavaNetherWartProperties& /*properties*/) const {
+BedrockBlock NetherWartTypeConverter::convertTyped(const std::string& id, const JavaNetherWartProperties& properties) const {
     BedrockNetherWartProperties state{};
-    // implement
+    state.age = properties.age.empty() ? IntRange<0, 15>{0} : parseIntRange<0, 15>(properties.age);
     return toBedrockBlock(id, state);
 }
 
