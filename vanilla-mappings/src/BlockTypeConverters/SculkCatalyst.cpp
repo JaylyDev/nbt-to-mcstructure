@@ -10,9 +10,9 @@ JavaSculkCatalystProperties JavaSculkCatalystProperties::fromMap(const JavaPrope
     };
 }
 
-BedrockBlock SculkCatalystTypeConverter::convertTyped(const std::string& id, const JavaSculkCatalystProperties& /*properties*/) const {
+BedrockBlock SculkCatalystTypeConverter::convertTyped(const std::string& id, const JavaSculkCatalystProperties& properties) const {
     BedrockSculkCatalystProperties state{};
-    // implement
+    state.bloom = (properties.bloom == "true");
     return toBedrockBlock(id, state);
 }
 

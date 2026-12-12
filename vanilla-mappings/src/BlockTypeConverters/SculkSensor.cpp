@@ -12,9 +12,15 @@ JavaSculkSensorProperties JavaSculkSensorProperties::fromMap(const JavaPropertie
     };
 }
 
-BedrockBlock SculkSensorTypeConverter::convertTyped(const std::string& id, const JavaSculkSensorProperties& /*properties*/) const {
+BedrockBlock SculkSensorTypeConverter::convertTyped(const std::string& id, const JavaSculkSensorProperties& properties) const {
     BedrockSculkSensorProperties state{};
-    // implement
+    if (properties.sculk_sensor_phase == "active") {
+        state.sculk_sensor_phase = 1;
+    } else if (properties.sculk_sensor_phase == "cooldown") {
+        state.sculk_sensor_phase = 2;
+    } else {
+        state.sculk_sensor_phase = 0;
+    }
     return toBedrockBlock(id, state);
 }
 

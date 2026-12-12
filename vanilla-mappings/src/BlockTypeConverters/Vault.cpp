@@ -13,9 +13,11 @@ JavaVaultProperties JavaVaultProperties::fromMap(const JavaPropertiesMap& props)
     };
 }
 
-BedrockBlock VaultTypeConverter::convertTyped(const std::string& id, const JavaVaultProperties& /*properties*/) const {
+BedrockBlock VaultTypeConverter::convertTyped(const std::string& id, const JavaVaultProperties& properties) const {
     BedrockVaultProperties state{};
-    // implement
+    state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
+    state.ominous = (properties.ominous == "true");
+    state.vault_state = properties.vault_state.empty() ? "inactive" : properties.vault_state;
     return toBedrockBlock(id, state);
 }
 
