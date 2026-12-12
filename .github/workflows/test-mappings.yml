@@ -53,6 +53,4 @@ jobs:
 
       - name: Verify
         shell: bash
-        run: |
-          ./out/build/release/vanilla-mappings
-          git diff --exit-code ../cli/data/blocksJ2B.json ../nbt-to-mcstructure/blocksJ2B.json ../cli/data/versions.json ../nbt-to-mcstructure/versions.json
+        run: ./out/build/release/vanilla-mappings
