@@ -681,10 +681,15 @@ int main(int argc, char* argv[]) {
     writeJsonFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2B);
     writeJsonFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2B);
 
+    const std::filesystem::path stampPath = dataDir / ".versions-stamp.json";
     const std::filesystem::path cliVersionsPath = repoRoot / "cli" / "data" / "versions.json";
-    const nlohmann::ordered_json sourceVersions = readOrderedJsonFile(cliVersionsPath);
-    updateVersionsFile(cliVersionsPath, sourceVersions);
-    updateVersionsFile(repoRoot / "nbt-to-mcstructure" / "versions.json", sourceVersions);
+    const nlohmann::ordered_json sourceVersions = std::filesystem::exists(stampPath)
+        ? readOrderedJsonFile(stampPath)
+        : readOrderedJsonFile(cliVersionsPath);
+    if (sourceVersions.contains("bedrock")) {
+        updateVersionsFile(cliVersionsPath, sourceVersions);
+        updateVersionsFile(repoRoot / "nbt-to-mcstructure" / "versions.json", sourceVersions);
+    }
 
     std::cout << "Java blocks: " << data.javaBlocks.size()
               << ", Java properties: " << javaProps.size()

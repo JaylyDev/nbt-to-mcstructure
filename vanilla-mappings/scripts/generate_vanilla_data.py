@@ -402,8 +402,20 @@ def main() -> None:
         if args.no_generate:
             return
     else:
-        raw = json.loads(versions_file.read_text(encoding="utf-8"))
-        versions = {key: raw[key] for key in METADATA_KEYS}
+        raw = json.loads(versions_file.read_text(encoding="utf-8")) if versions_file.exists() else {}
+        if all(key in raw for key in METADATA_KEYS):
+            versions = {key: raw[key] for key in METADATA_KEYS}
+        else:
+            stamp_path = args.data_dir / ".versions-stamp.json"
+            stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.exists() else {}
+            if all(key in stamp for key in METADATA_KEYS):
+                versions = {key: stamp[key] for key in METADATA_KEYS}
+            else:
+                versions = discover_latest_versions()
+                print(
+                    f"Legacy {versions_file.name} missing metadata keys; "
+                    f"resolved versions: {json.dumps(versions)}"
+                )
 
     bedrock_data, java_data, known_types = ensure_data_files(versions, args.data_dir)
 
