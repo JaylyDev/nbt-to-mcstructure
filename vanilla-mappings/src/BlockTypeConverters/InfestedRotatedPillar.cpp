@@ -10,9 +10,9 @@ JavaInfestedRotatedPillarProperties JavaInfestedRotatedPillarProperties::fromMap
     };
 }
 
-BedrockBlock InfestedRotatedPillarTypeConverter::convertTyped(const std::string& id, const JavaInfestedRotatedPillarProperties& /*properties*/) const {
+BedrockBlock InfestedRotatedPillarTypeConverter::convertTyped(const std::string& id, const JavaInfestedRotatedPillarProperties& properties) const {
     BedrockInfestedRotatedPillarProperties state{};
-    // implement
+    state.pillar_axis = properties.axis.empty() ? "y" : properties.axis;
     return toBedrockBlock(id, state);
 }
 

@@ -11,9 +11,17 @@ JavaLadderProperties JavaLadderProperties::fromMap(const JavaPropertiesMap& prop
     };
 }
 
-BedrockBlock LadderTypeConverter::convertTyped(const std::string& id, const JavaLadderProperties& /*properties*/) const {
+BedrockBlock LadderTypeConverter::convertTyped(const std::string& id, const JavaLadderProperties& properties) const {
     BedrockLadderProperties state{};
-    // implement
+    if (properties.facing == "north") {
+        state.facing_direction = 2;
+    } else if (properties.facing == "south") {
+        state.facing_direction = 3;
+    } else if (properties.facing == "west") {
+        state.facing_direction = 4;
+    } else if (properties.facing == "east") {
+        state.facing_direction = 5;
+    }
     return toBedrockBlock(id, state);
 }
 

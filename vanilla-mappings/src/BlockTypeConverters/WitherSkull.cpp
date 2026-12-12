@@ -14,7 +14,7 @@ JavaWitherSkullProperties JavaWitherSkullProperties::fromMap(const JavaPropertie
 
 BedrockBlock WitherSkullTypeConverter::convertTyped(const std::string& id, const JavaWitherSkullProperties& /*properties*/) const {
     BedrockWitherSkullProperties state{};
-    // implement
+    state.facing_direction = 1;
     return toBedrockBlock(id, state);
 }
 

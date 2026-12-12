@@ -10,9 +10,17 @@ JavaLoomProperties JavaLoomProperties::fromMap(const JavaPropertiesMap& props) {
     };
 }
 
-BedrockBlock LoomTypeConverter::convertTyped(const std::string& id, const JavaLoomProperties& /*properties*/) const {
+BedrockBlock LoomTypeConverter::convertTyped(const std::string& id, const JavaLoomProperties& properties) const {
     BedrockLoomProperties state{};
-    // implement
+    if (properties.facing == "south") {
+        state.direction = 0;
+    } else if (properties.facing == "west") {
+        state.direction = 1;
+    } else if (properties.facing == "north") {
+        state.direction = 2;
+    } else if (properties.facing == "east") {
+        state.direction = 3;
+    }
     return toBedrockBlock(id, state);
 }
 

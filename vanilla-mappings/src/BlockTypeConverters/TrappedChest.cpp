@@ -13,9 +13,9 @@ JavaTrappedChestProperties JavaTrappedChestProperties::fromMap(const JavaPropert
     };
 }
 
-BedrockBlock TrappedChestTypeConverter::convertTyped(const std::string& id, const JavaTrappedChestProperties& /*properties*/) const {
+BedrockBlock TrappedChestTypeConverter::convertTyped(const std::string& id, const JavaTrappedChestProperties& properties) const {
     BedrockTrappedChestProperties state{};
-    // implement
+    state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
     return toBedrockBlock(id, state);
 }
 

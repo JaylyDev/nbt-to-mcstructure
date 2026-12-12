@@ -12,9 +12,10 @@ JavaLecternProperties JavaLecternProperties::fromMap(const JavaPropertiesMap& pr
     };
 }
 
-BedrockBlock LecternTypeConverter::convertTyped(const std::string& id, const JavaLecternProperties& /*properties*/) const {
+BedrockBlock LecternTypeConverter::convertTyped(const std::string& id, const JavaLecternProperties& properties) const {
     BedrockLecternProperties state{};
-    // implement
+    state.minecraft_cardinal_direction = properties.facing.empty() ? "south" : properties.facing;
+    state.powered_bit = (properties.powered == "true");
     return toBedrockBlock(id, state);
 }
 
