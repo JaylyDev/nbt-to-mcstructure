@@ -1,5 +1,4 @@
-import subprocess
-import sys
+import runpy
 import zipfile
 from pathlib import Path
 
@@ -14,7 +13,9 @@ def test_vanilla_structures(cli_dir: Path):
         archive.extractall(cli_dir / "structures")
     nbt_files = list((cli_dir / "structures").rglob("*.nbt"))
 
-    subprocess.run([sys.executable, ROOT / "cli" / "__main__.py"], cwd=cli_dir, check=True)
+    convert = runpy.run_path(str(ROOT / "cli" / "__main__.py"))["convert"]
+    for nbt_file in nbt_files:
+        convert(str(nbt_file), {})
 
     for nbt_file in nbt_files:
         mcstructure_path = nbt_file.with_suffix(".mcstructure")

@@ -1,6 +1,7 @@
 from time import time
 import os
 import json, re
+import warnings
 from pynbt import (
     NBTFile,
     TAG_Compound,
@@ -175,7 +176,7 @@ def getBlockObject(dynamicblockid: str, format="bedrock", structure_version: str
             elif statetype == "string" and statevalue in validValues:
                 object["states"].value[statename] = TAG_String(statevalue)
             else:
-                print(f"Warning: State name {statename} with value {statevalue} is not a valid state for {baseidentifier}. Valid values: {validValues}.")
+                warnings.warn(f"State name {statename} with value {statevalue} is not a valid state for {baseidentifier}. Valid values: {validValues}.")
         return object
 
 def is_custom_block(block_id: str) -> bool:
@@ -259,6 +260,7 @@ def javaToBedrock(
     # applying palette
     startTime = time()
     palette_map = []
+    unmapped_blocks: dict[str, None] = {}
     for i in track(sequence=palette, description="[green]Applying Palette"):
         blockId = getDynamicBlockIdentifier(i)
         baseBlockId = blockId.split("[")[0]  # Get the base block identifier
@@ -279,6 +281,7 @@ def javaToBedrock(
             newPalette.append(getCustomBlockObject(i, structure_version))
         # Leave unmapped blocks unassigned (-1)
         else:
+            unmapped_blocks[blockId] = None
             palette_map.append(-1)
             continue
         palette_map.append(len(newPalette) - 1)
@@ -304,7 +307,7 @@ def javaToBedrock(
             block = original_blocks_by_index.get(index)
             if block is None:
                 # Should not happen; log diagnostic info and skip.
-                print(f"[WARN] No original block found at linear index {index} (palette state {entry})")
+                warnings.warn(f"No original block found at linear index {index} (palette state {entry})")
                 continue
             match newPalette[entry]["name"].value:
                 case "minecraft:bed":
@@ -608,6 +611,8 @@ def javaToBedrock(
                         )
                     continue
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
+    if unmapped_blocks:
+        warnings.warn(f"Structure '{structure_id}' has {len(unmapped_blocks)} unmapped block(s) left unassigned (-1): {', '.join(unmapped_blocks)}")
     if format_version == 1:
         return build_v1_structure(
             oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []

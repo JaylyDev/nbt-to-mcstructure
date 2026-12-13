@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -91,30 +92,43 @@ def test_plain_blocks_and_unassigned_voxels(cli_dir: Path, format_version: int):
     assert len(actual["structure"]["palette"]["default"]["block_position_data"]) == 0
 
 
+def make_nbt(*names: str) -> NBTFile:
+    return NBTFile(value={
+        "size": TAG_List(TAG_Int, [TAG_Int(len(names)), TAG_Int(1), TAG_Int(1)]),
+        "palette": TAG_List(TAG_Compound, [TAG_Compound({"Name": TAG_String(n)}) for n in names]),
+        "blocks": TAG_List(TAG_Compound, [
+            TAG_Compound({"pos": TAG_List(TAG_Int, [TAG_Int(i), TAG_Int(0), TAG_Int(0)]), "state": TAG_Int(i)})
+            for i in range(len(names))
+        ]),
+        "entities": TAG_List(TAG_Compound, []),
+    })
+
+
 @pytest.mark.parametrize("format_version", [1, 2])
 def test_unknown_custom_block_falls_back_to_unassigned(format_version: int):
-    nbt = NBTFile(
-        value={
-            "size": TAG_List(TAG_Int, [TAG_Int(1), TAG_Int(1), TAG_Int(1)]),
-            "palette": TAG_List(TAG_Compound, [TAG_Compound({"Name": TAG_String("modid:unknown_block")})]),
-            "blocks": TAG_List(
-                TAG_Compound,
-                [
-                    TAG_Compound(
-                        {
-                            "pos": TAG_List(TAG_Int, [TAG_Int(0), TAG_Int(0), TAG_Int(0)]),
-                            "state": TAG_Int(0),
-                        }
-                    )
-                ],
-            ),
-            "entities": TAG_List(TAG_Compound, []),
-        }
-    )
-    converted, _ = javaToBedrock(nbt, "unknown", {}, format_version=format_version)
+    nbt = make_nbt("modid:unknown_block")
+    with pytest.warns(UserWarning, match=r"unknown.*1 unmapped block\(s\).*modid:unknown_block\[\]") as record:
+        converted, _ = javaToBedrock(nbt, "unknown", {}, format_version=format_version)
+    assert len(record) == 1
     decompress_structure(converted)
     assert len(converted["structure"]["palette"]["default"]["block_palette"]) == 0
     assert list(converted["structure"]["block_indices"][0].value) == [-1]
+
+
+def test_unmapped_block_warnings():
+    with pytest.warns(UserWarning, match=r"multi.*2 unmapped block\(s\).*modid:a\[\], minecraft:nonexistent\[\]") as record:
+        javaToBedrock(make_nbt("modid:a", "modid:a", "minecraft:nonexistent"), "multi", {})
+    assert len(record) == 1
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        javaToBedrock(make_nbt("modid:a"), "kept", {}, custom_blocks=True)
+        javaToBedrock(make_nbt("modid:a"), "mapped", {"modid:a": "minecraft:stone"})
+    assert len(caught) == 0
+
+    with pytest.warns(UserWarning, match=r"vanilla_unknown.*1 unmapped block\(s\).*minecraft:nonexistent\[\]") as record:
+        javaToBedrock(make_nbt("minecraft:nonexistent"), "vanilla_unknown", {}, custom_blocks=True)
+    assert len(record) == 1
 
 
 @pytest.mark.parametrize("format_version", [1, 2])

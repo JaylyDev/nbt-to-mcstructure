@@ -10,6 +10,7 @@ from os.path import isfile, join, isdir
 import threading
 import json
 import re
+import warnings
 from typing import Literal, NotRequired, TypedDict
 
 structurePath = config['structures_path']
@@ -187,6 +188,7 @@ def parse_args(argv: list[str] | None = None) -> Settings:
     return overrides
 
 def main():
+    warnings.formatwarning = lambda msg, cat, *_: f"{cat.__name__}: {msg}\n"
     cli_settings = parse_args()
 
     # Load settings file
