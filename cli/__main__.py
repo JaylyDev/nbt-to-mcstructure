@@ -24,6 +24,7 @@ class Settings(TypedDict):
     """Contents of settings.json."""
     block_mapping: NotRequired[list[BlockMappingEntry]]
     compression: NotRequired[bool]
+    custom_blocks: NotRequired[bool]
     delete_nbt_files: NotRequired[bool]
     format_version: NotRequired[Literal[1, 2]]
     structure_version: NotRequired[str]
@@ -60,9 +61,10 @@ def convert(file: str, settings: Settings):
     format_version = settings.get("format_version", DEFAULT_FORMAT_VERSION)
     structure_version = settings.get("structure_version", MC_VERSION)
     compression = settings.get("compression", True)
+    custom_blocks = settings.get("custom_blocks", False)
 
     mcstructure, size = javaToBedrock(
-        nbt, structure_id, block_mapping, format_version, structure_version, compression
+        nbt, structure_id, block_mapping, format_version, structure_version, compression, custom_blocks
     )
     startTime = time()
 
@@ -144,6 +146,13 @@ def parse_args(argv: list[str] | None = None) -> Settings:
         help="Compress v2 .mcstructure files with zlib (default: true).",
     )
     parser.add_argument(
+        "--custom-blocks",
+        type=parse_bool,
+        default=None,
+        metavar="{true,false}",
+        help="Preserve custom blocks with their properties and NBT data (default: false).",
+    )
+    parser.add_argument(
         "--delete-nbt-files",
         type=parse_bool,
         default=None,
@@ -167,6 +176,8 @@ def parse_args(argv: list[str] | None = None) -> Settings:
     overrides: Settings = {}
     if args.compression is not None:
         overrides["compression"] = args.compression
+    if args.custom_blocks is not None:
+        overrides["custom_blocks"] = args.custom_blocks
     if args.delete_nbt_files is not None:
         overrides["delete_nbt_files"] = args.delete_nbt_files
     if args.format_version is not None:

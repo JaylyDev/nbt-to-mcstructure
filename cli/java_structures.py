@@ -178,6 +178,26 @@ def getBlockObject(dynamicblockid: str, format="bedrock", structure_version: str
                 print(f"Warning: State name {statename} with value {statevalue} is not a valid state for {baseidentifier}. Valid values: {validValues}.")
         return object
 
+def is_custom_block(block_id: str) -> bool:
+    ns, sep, name = block_id.partition(":")
+    return bool(sep and ns and name and ns != "minecraft")
+
+def getCustomBlockObject(blockobject: TAG_Compound, structure_version: str = MC_VERSION) -> dict:
+    states = {}
+    for name, tag in blockobject.get("Properties", {}).items():
+        val = tag.value
+        if val in ("true", "false"):
+            states[name] = TAG_Byte(int(val == "true"))
+        elif re.fullmatch(r"0|-?[1-9]\d*", val) and -2147483648 <= int(val) <= 2147483647:
+            states[name] = TAG_Int(int(val))
+        else:
+            states[name] = TAG_String(val)
+    return {
+        "name": TAG_String(blockobject["Name"].value),
+        "states": TAG_Compound(states),
+        "version": TAG_Int(getVersion(structure_version)),
+    }
+
 def javaToBedrock(
     structure: NBTFile,
     structure_id: str,
@@ -185,6 +205,7 @@ def javaToBedrock(
     format_version: int = DEFAULT_FORMAT_VERSION,
     structure_version: str = MC_VERSION,
     compression: bool = True,
+    custom_blocks: bool = False,
 ):
     if isinstance(format_version, bool) or format_version not in (1, 2):
         raise ValueError(f"Unsupported format_version '{format_version}': expected 1 or 2.")
@@ -237,6 +258,7 @@ def javaToBedrock(
 
     # applying palette
     startTime = time()
+    palette_map = []
     for i in track(sequence=palette, description="[green]Applying Palette"):
         blockId = getDynamicBlockIdentifier(i)
         baseBlockId = blockId.split("[")[0]  # Get the base block identifier
@@ -253,9 +275,19 @@ def javaToBedrock(
         elif blockId in blocksj2b:
             javaId = blocksj2b[blockId]
             newPalette.append(getBlockObject(javaId, "bedrock", structure_version))
-        # Fallback to air if no mapping found
+        elif custom_blocks and is_custom_block(baseBlockId):
+            newPalette.append(getCustomBlockObject(i, structure_version))
+        # Leave unmapped blocks unassigned (-1)
         else:
-            newPalette.append(getBlockObject("minecraft:air[]", "bedrock", structure_version))
+            palette_map.append(-1)
+            continue
+        palette_map.append(len(newPalette) - 1)
+
+    if len(newPalette) != len(palette):
+        water_idx = len(newPalette)
+        newBlocks = [palette_map[s] if s != -1 else -1 for s in newBlocks]
+        newBlocks2 = [water_idx if s != -1 and newBlocks[idx] != -1 else -1 for idx, s in enumerate(newBlocks2)]
+        applyWaterloggedBlock = any(s != -1 for s in newBlocks2)
 
     if applyWaterloggedBlock:
         newPalette.append(getBlockObject("minecraft:water[liquid_depth=0]", "bedrock", structure_version))
@@ -280,7 +312,7 @@ def javaToBedrock(
                         block, "Bed"
                     )
                     block_position_data[str(index)]["block_entity_data"].update(
-                        {"color": TAG_Byte(bedsj2b[palette[entry]["Name"].value])}
+                        {"color": TAG_Byte(bedsj2b[palette[block["state"].value]["Name"].value])}
                     )
                     continue
                 case "minecraft:brewing_stand":
@@ -428,7 +460,7 @@ def javaToBedrock(
                             patterns_data["Patterns"].append(pattern_data)
                     block_position_data[str(index)]["block_entity_data"].update(
                         {
-                            "Base": TAG_Int(banner_base(palette[entry]["Name"].value)),
+                            "Base": TAG_Int(banner_base(palette[block["state"].value]["Name"].value)),
                             "Patterns": TAG_List(TAG_Compound, patterns_data["Patterns"]),
                             "Type": TAG_Int(0),
                             "id": TAG_String("Banner"),
@@ -533,7 +565,7 @@ def javaToBedrock(
                         block_position_data[str(index)]["block_entity_data"].update(
                             {
                                 "Rotation": TAG_Float(
-                                    float(palette[entry]["Properties"]["rotation"].value) * 22.5
+                                    float(palette[block["state"].value]["Properties"]["rotation"].value) * 22.5
                                 ),
                                 "SkullType": TAG_Byte(-1
                                     # skullj2b[palette[entry]["Name"].value]
@@ -567,6 +599,13 @@ def javaToBedrock(
                     )
                     continue
                 case _:
+                    block_nbt = block.get("nbt")
+                    if custom_blocks and is_custom_block(newPalette[entry]["name"].value) and block_nbt:
+                        be_id = block_nbt["id"].value if "id" in block_nbt else newPalette[entry]["name"].value
+                        block_position_data[str(index)] = createDefaultBlockEntity(block, be_id)
+                        block_position_data[str(index)]["block_entity_data"].update(
+                            {k: v for k, v in block_nbt.items() if k not in ("x", "y", "z")}
+                        )
                     continue
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
     if format_version == 1:
