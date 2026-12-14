@@ -14,7 +14,7 @@ from pynbt import (
     TAG_Long,
 )
 from progress_bar import track
-from items import convert_items
+from items import convert_items, parse_text_tag
 from structure_v1 import build_structure as build_v1_structure
 from structure_v2 import build_structure as build_v2_structure
 
@@ -67,25 +67,6 @@ DOUBLE_CHEST_RIGHT_OFFSET = {
     "west": (0, -1),
 }
 
-TEXT_COLOR_CODES = {
-    "black": "0",
-    "dark_blue": "1",
-    "dark_green": "2",
-    "dark_aqua": "3",
-    "dark_red": "4",
-    "dark_purple": "5",
-    "gold": "6",
-    "gray": "7",
-    "dark_gray": "8",
-    "blue": "9",
-    "green": "a",
-    "aqua": "b",
-    "red": "c",
-    "light_purple": "d",
-    "yellow": "e",
-    "white": "f",
-}
-
 def getItems(items, structure_version: str = MC_VERSION, unmapped_items: dict[str, None] | None = None):
     return convert_items(
         items,
@@ -108,57 +89,11 @@ def createDefaultBlockEntity(block, id):
         }
     )
 
-def _format_text_component(component) -> str:
-    """Convert a parsed Java text component (str, list, or dict/TAG_Compound) to Bedrock section-sign text.
-    @param component Java text component value.
-    """
-    if isinstance(component, str):
-        return component
-    if isinstance(component, TAG_String):
-        return component.value
-    if isinstance(component, (list, TAG_List)):
-        return "".join(_format_text_component(item) for item in component)
-    if not isinstance(component, (dict, TAG_Compound)):
-        return str(component)
-
-    def _val(key, default=None):
-        entry = component.get(key, default)
-        return entry.value if hasattr(entry, "value") else entry
-
-    codes = []
-    color = _val("color")
-    if isinstance(color, str) and color in TEXT_COLOR_CODES:
-        codes.append("§" + TEXT_COLOR_CODES[color])
-    if _val("obfuscated"):
-        codes.append("§k")
-    if _val("bold"):
-        codes.append("§l")
-    if _val("italic"):
-        codes.append("§o")
-
-    text = _val("text")
-    if text is None:
-        text = _val("", "")
-    result = "".join(codes) + str(text)
-    extra = component.get("extra")
-    if extra is not None:
-        result += _format_text_component(extra)
-    return result
-
-
 def getCustomName(custom_name):
     """Reads a Java CustomName (JSON text, NBT text component, or plain string) as Bedrock text.
     @param custom_name Java CustomName tag.
     """
-    if isinstance(custom_name, (TAG_Compound, TAG_List)):
-        return _format_text_component(custom_name)
-    try:
-        parsed = json.loads(custom_name.value)
-    except json.JSONDecodeError:
-        return custom_name.value
-    if isinstance(parsed, (dict, list)):
-        return _format_text_component(parsed)
-    return parsed if isinstance(parsed, str) else custom_name.value
+    return parse_text_tag(custom_name)
 
 def getVersion(versionString: str) -> int:
     if not isinstance(versionString, str):

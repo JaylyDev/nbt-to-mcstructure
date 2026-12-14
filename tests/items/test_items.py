@@ -8,7 +8,9 @@ from pynbt import (
     TAG_Byte,
     TAG_Compound,
     TAG_Int,
+    TAG_Int_Array,
     TAG_List,
+    TAG_Short,
     TAG_String,
 )
 from structure_v2 import decompress_structure
@@ -238,3 +240,342 @@ def test_unmapped_item_warnings_and_custom_namespace_passthrough():
     assert len(record) == 1
     assert unmapped_out[0]["Name"].value == "minecraft:nonexistent_item"
     assert unmapped_out[1]["Count"].value == 4
+
+
+@pytest.mark.parametrize("format_version", [1, 2])
+def test_gear_durability_enchants_display_trim_dyed_and_permissions_modern(format_version: int):
+    items = [
+        TAG_Compound({
+            "Slot": TAG_Byte(0),
+            "id": TAG_String("minecraft:diamond_sword"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:damage": TAG_Int(500),
+                "minecraft:repair_cost": TAG_Int(3),
+                "minecraft:unbreakable": TAG_Compound({}),
+                "minecraft:custom_name": TAG_Compound({
+                    "color": TAG_String("gold"),
+                    "text": TAG_String("Excalibur"),
+                    "bold": TAG_Byte(1),
+                    "italic": TAG_Byte(0),
+                }),
+                "minecraft:lore": TAG_List(TAG_Compound, [
+                    TAG_Compound({"color": TAG_String("aqua"), "text": TAG_String("Forged in Java")}),
+                    TAG_Compound({"": TAG_String("Line 2")}),
+                ]),
+                "minecraft:enchantments": TAG_Compound({
+                    "minecraft:sharpness": TAG_Int(5),
+                    "minecraft:sweeping_edge": TAG_Int(3),
+                }),
+                "minecraft:can_break": TAG_Compound({
+                    "blocks": TAG_List(TAG_String, [TAG_String("minecraft:oak_planks")]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(1),
+            "id": TAG_String("minecraft:leather_chestplate"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:dyed_color": TAG_Int(0x3366CC),
+                "minecraft:trim": TAG_Compound({
+                    "material": TAG_String("minecraft:gold"),
+                    "pattern": TAG_String("minecraft:silence"),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(2),
+            "id": TAG_String("minecraft:stone"),
+            "count": TAG_Int(16),
+            "components": TAG_Compound({
+                "minecraft:can_place_on": TAG_Compound({
+                    "blocks": TAG_List(TAG_String, [TAG_String("minecraft:diamond_block")]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(3),
+            "id": TAG_String("minecraft:enchanted_book"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:stored_enchantments": TAG_Compound({
+                    "minecraft:mending": TAG_Int(1),
+                    "minecraft:unbreaking": TAG_Int(3),
+                }),
+            }),
+        }),
+    ]
+
+    out = convert_chest_items(items, format_version=format_version)
+    by_slot = {it["Slot"].value: it for it in out}
+
+    sword = by_slot[0]
+    assert [t.value for t in sword["CanDestroy"]] == ["minecraft:oak_planks"]
+    assert sword["tag"]["Damage"].value == 500
+    assert sword["tag"]["RepairCost"].value == 3
+    assert sword["tag"]["Unbreakable"].value == 1
+    assert sword["tag"]["display"]["Name"].value == "§6§lExcalibur"
+    assert [t.value for t in sword["tag"]["display"]["Lore"]] == ["§bForged in Java", "Line 2"]
+    assert [(e["id"].value, e["lvl"].value) for e in sword["tag"]["ench"]] == [(9, 5)]
+
+    tunic = by_slot[1]
+    assert tunic["tag"]["customColor"].value == -13408564
+    assert tunic["tag"]["Trim"]["Material"].value == "gold"
+    assert tunic["tag"]["Trim"]["Pattern"].value == "silence"
+
+    stone = by_slot[2]
+    assert [t.value for t in stone["CanPlaceOn"]] == ["minecraft:diamond_block"]
+
+    book = by_slot[3]
+    assert {(e["id"].value, e["lvl"].value) for e in book["tag"]["ench"]} == {(26, 1), (17, 3)}
+
+
+def test_containers_books_fireworks_banners_and_shields_modern():
+    items = [
+        TAG_Compound({
+            "Slot": TAG_Byte(0),
+            "id": TAG_String("minecraft:red_shulker_box"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:container": TAG_List(TAG_Compound, [
+                    TAG_Compound({
+                        "slot": TAG_Int(1),
+                        "item": TAG_Compound({
+                            "id": TAG_String("minecraft:iron_sword"),
+                            "components": TAG_Compound({
+                                "minecraft:custom_name": TAG_String("Nested"),
+                                "minecraft:enchantments": TAG_Compound({"minecraft:smite": TAG_Int(3)}),
+                            }),
+                        }),
+                    }),
+                ]),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(1),
+            "id": TAG_String("minecraft:bundle"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:bundle_contents": TAG_List(TAG_Compound, [
+                    TAG_Compound({"id": TAG_String("minecraft:emerald"), "count": TAG_Int(5)}),
+                ]),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(2),
+            "id": TAG_String("minecraft:written_book"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:written_book_content": TAG_Compound({
+                    "title": TAG_Compound({"raw": TAG_String("Guide")}),
+                    "author": TAG_String("Steve"),
+                    "generation": TAG_Int(1),
+                    "pages": TAG_List(TAG_Compound, [
+                        TAG_Compound({"raw": TAG_Compound({"color": TAG_String("red"), "text": TAG_String("Page 1")})}),
+                    ]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(3),
+            "id": TAG_String("minecraft:writable_book"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:writable_book_content": TAG_Compound({
+                    "pages": TAG_List(TAG_Compound, [TAG_Compound({"raw": TAG_String("Draft")})]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(4),
+            "id": TAG_String("minecraft:firework_rocket"),
+            "count": TAG_Int(8),
+            "components": TAG_Compound({
+                "minecraft:fireworks": TAG_Compound({
+                    "flight_duration": TAG_Byte(2),
+                    "explosions": TAG_List(TAG_Compound, [
+                        TAG_Compound({
+                            "shape": TAG_String("large_ball"),
+                            "colors": TAG_List(TAG_Int, [TAG_Int(0xFF0000), TAG_Int(0x0000FF)]),
+                            "fade_colors": TAG_List(TAG_Int, [TAG_Int(0xFFFFFF)]),
+                            "has_trail": TAG_Byte(1),
+                            "has_twinkle": TAG_Byte(1),
+                        }),
+                    ]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(5),
+            "id": TAG_String("minecraft:firework_star"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:firework_explosion": TAG_Compound({
+                    "shape": TAG_String("creeper"),
+                    "colors": TAG_List(TAG_Int, [TAG_Int(0x00FF00)]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(6),
+            "id": TAG_String("minecraft:white_banner"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:banner_patterns": TAG_List(TAG_Compound, [
+                    TAG_Compound({"color": TAG_String("black"), "pattern": TAG_String("minecraft:skull")}),
+                ]),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(7),
+            "id": TAG_String("minecraft:shield"),
+            "count": TAG_Int(1),
+            "components": TAG_Compound({
+                "minecraft:damage": TAG_Int(12),
+                "minecraft:base_color": TAG_String("blue"),
+                "minecraft:banner_patterns": TAG_List(TAG_Compound, [
+                    TAG_Compound({"color": TAG_String("yellow"), "pattern": TAG_String("minecraft:creeper")}),
+                ]),
+            }),
+        }),
+    ]
+
+    out = convert_chest_items(items)
+    by_slot = {it["Slot"].value: it for it in out}
+
+    shulker_inner = by_slot[0]["tag"]["Items"][0]
+    assert shulker_inner["Slot"].value == 1
+    assert shulker_inner["Count"].value == 1
+    assert shulker_inner["tag"]["display"]["Name"].value == "Nested"
+    assert shulker_inner["tag"]["ench"][0]["id"].value == 10
+
+    bundle_inner = by_slot[1]["tag"]["storage_item_component_content"][0]
+    assert (bundle_inner["Slot"].value, bundle_inner["Name"].value, bundle_inner["Count"].value) == (0, "minecraft:emerald", 5)
+
+    wbook = by_slot[2]["tag"]
+    assert (wbook["title"].value, wbook["author"].value, wbook["generation"].value) == ("Guide", "Steve", 1)
+    assert wbook["pages"][0]["text"].value == "§cPage 1"
+
+    wrbook = by_slot[3]["tag"]
+    assert wrbook["pages"][0]["text"].value == "Draft"
+
+    fw = by_slot[4]["tag"]["Fireworks"]
+    assert fw["Flight"].value == 2
+    ex = fw["Explosions"][0]
+    assert list(ex["FireworkColor"].value) == [1, 4]
+    assert list(ex["FireworkFade"].value) == [15]
+    assert (ex["FireworkType"].value, ex["FireworkTrail"].value, ex["FireworkFlicker"].value) == (1, 1, 1)
+
+    star = by_slot[5]["tag"]["FireworksItem"]
+    assert star["FireworkType"].value == 3
+    assert list(star["FireworkColor"].value) == [10]
+
+    banner = by_slot[6]
+    assert banner["Damage"].value == 15
+    assert banner["tag"]["Type"].value == 0
+    assert (banner["tag"]["Patterns"][0]["Color"].value, banner["tag"]["Patterns"][0]["Pattern"].value) == (0, "sku")
+
+    shield = by_slot[7]["tag"]
+    assert shield["Damage"].value == 12
+    assert shield["Base"].value == 4
+    assert (shield["Patterns"][0]["Color"].value, shield["Patterns"][0]["Pattern"].value) == (11, "cre")
+
+
+def test_legacy_pre_1_20_5_tag_conversion():
+    items = [
+        TAG_Compound({
+            "Slot": TAG_Byte(0),
+            "id": TAG_String("minecraft:diamond_sword"),
+            "Count": TAG_Byte(1),
+            "tag": TAG_Compound({
+                "Damage": TAG_Int(250),
+                "RepairCost": TAG_Int(3),
+                "Unbreakable": TAG_Byte(1),
+                "Enchantments": TAG_List(TAG_Compound, [
+                    TAG_Compound({"id": TAG_String("minecraft:sharpness"), "lvl": TAG_Short(5)}),
+                ]),
+                "display": TAG_Compound({
+                    "Name": TAG_String('{"text":"Legacy","color":"gold","bold":true}'),
+                    "Lore": TAG_List(TAG_String, [TAG_String('{"text":"Lore 1","color":"aqua"}')]),
+                }),
+                "CanDestroy": TAG_List(TAG_String, [TAG_String("minecraft:stone")]),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(1),
+            "id": TAG_String("minecraft:leather_chestplate"),
+            "Count": TAG_Byte(1),
+            "tag": TAG_Compound({
+                "display": TAG_Compound({"color": TAG_Int(0xFF0000)}),
+                "Trim": TAG_Compound({"material": TAG_String("minecraft:diamond"), "pattern": TAG_String("minecraft:ward")}),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(2),
+            "id": TAG_String("minecraft:firework_rocket"),
+            "Count": TAG_Byte(4),
+            "tag": TAG_Compound({
+                "Fireworks": TAG_Compound({
+                    "Flight": TAG_Byte(1),
+                    "Explosions": TAG_List(TAG_Compound, [
+                        TAG_Compound({
+                            "Type": TAG_Byte(2),
+                            "Colors": TAG_Int_Array([0xFFFF00]),
+                            "FadeColors": TAG_Int_Array([0x00FF00]),
+                            "Trail": TAG_Byte(1),
+                            "Flicker": TAG_Byte(0),
+                        }),
+                    ]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(3),
+            "id": TAG_String("minecraft:shield"),
+            "Count": TAG_Byte(1),
+            "tag": TAG_Compound({
+                "BlockEntityTag": TAG_Compound({
+                    "Base": TAG_Int(11),
+                    "Patterns": TAG_List(TAG_Compound, [
+                        TAG_Compound({"Pattern": TAG_String("cre"), "Color": TAG_Int(4)}),
+                    ]),
+                }),
+            }),
+        }),
+        TAG_Compound({
+            "Slot": TAG_Byte(4),
+            "id": TAG_String("minecraft:red_shulker_box"),
+            "Count": TAG_Byte(1),
+            "tag": TAG_Compound({
+                "BlockEntityTag": TAG_Compound({
+                    "Items": TAG_List(TAG_Compound, [
+                        TAG_Compound({"Slot": TAG_Byte(0), "id": TAG_String("minecraft:diamond"), "Count": TAG_Byte(64)}),
+                    ]),
+                }),
+            }),
+        }),
+    ]
+
+    out = convert_chest_items(items)
+    by_slot = {it["Slot"].value: it for it in out}
+
+    assert [t.value for t in by_slot[0]["CanDestroy"]] == ["minecraft:stone"]
+    assert by_slot[0]["tag"]["display"]["Name"].value == "§6§lLegacy"
+    assert [t.value for t in by_slot[0]["tag"]["display"]["Lore"]] == ["§bLore 1"]
+    assert by_slot[0]["tag"]["ench"][0]["id"].value == 9
+
+    assert by_slot[1]["tag"]["customColor"].value == -65536
+    assert by_slot[1]["tag"]["Trim"]["Material"].value == "diamond"
+    assert by_slot[1]["tag"]["Trim"]["Pattern"].value == "ward"
+
+    ex = by_slot[2]["tag"]["Fireworks"]["Explosions"][0]
+    assert list(ex["FireworkColor"].value) == [11]
+    assert list(ex["FireworkFade"].value) == [10]
+    assert ex["FireworkType"].value == 2
+
+    assert by_slot[3]["tag"]["Base"].value == 4
+    assert by_slot[3]["tag"]["Patterns"][0]["Color"].value == 11
+
+    assert by_slot[4]["tag"]["Items"][0]["Name"].value == "minecraft:diamond"
+    assert by_slot[4]["tag"]["Items"][0]["Count"].value == 64
