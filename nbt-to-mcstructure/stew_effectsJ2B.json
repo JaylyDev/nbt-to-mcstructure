@@ -1,0 +1,11 @@
+{
+  "minecraft:blindness": 3,
+  "minecraft:fire_resistance": 7,
+  "minecraft:jump_boost": 1,
+  "minecraft:night_vision": 0,
+  "minecraft:poison": 4,
+  "minecraft:regeneration": 8,
+  "minecraft:saturation": 5,
+  "minecraft:weakness": 2,
+  "minecraft:wither": 9
+}

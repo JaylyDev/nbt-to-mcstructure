@@ -1,6 +1,11 @@
 """Tests for Java-to-Bedrock item ID, Block tag, aux Damage, warnings, and custom items."""
+import gzip
 import io
+import json
+import subprocess
+import sys
 import warnings
+from pathlib import Path
 import pytest
 from java_structures import MC_VERSION, getStructureBlockIndex, getVersion, javaToBedrock
 from pynbt import (
@@ -579,3 +584,101 @@ def test_legacy_pre_1_20_5_tag_conversion():
 
     assert by_slot[4]["tag"]["Items"][0]["Name"].value == "minecraft:diamond"
     assert by_slot[4]["tag"]["Items"][0]["Count"].value == 64
+
+
+def test_regolith_filter_is_synced_and_converts_chests_and_items(tmp_path: Path):
+    root = Path(__file__).parents[2]
+    cli_dir = root / "cli"
+    filter_dir = root / "nbt-to-mcstructure"
+
+    for src in list((cli_dir / "data").glob("*.json")) + list(cli_dir.glob("*.py")):
+        synced = filter_dir / src.name
+        assert synced.is_file(), f"Missing synced file {synced.name}"
+        assert synced.read_bytes() == src.read_bytes(), f"Out-of-sync file {synced.name}"
+
+    bp_structs = tmp_path / "BP" / "structures"
+    bp_structs.mkdir(parents=True)
+    settings_dir = tmp_path / "data" / "nbt-to-mcstructure"
+    settings_dir.mkdir(parents=True)
+    (settings_dir / "settings.json").write_text(json.dumps({"delete_nbt_files": False}), encoding="utf-8")
+
+    nbt = NBTFile(value={
+        "size": TAG_List(TAG_Int, [TAG_Int(2), TAG_Int(1), TAG_Int(1)]),
+        "palette": TAG_List(TAG_Compound, [
+            TAG_Compound({
+                "id": TAG_String("minecraft:chest"),
+                "properties": TAG_Compound({
+                    "facing": TAG_String("north"),
+                    "type": TAG_String("left"),
+                    "waterlogged": TAG_String("false"),
+                }),
+            }),
+            TAG_Compound({
+                "id": TAG_String("minecraft:chest"),
+                "properties": TAG_Compound({
+                    "facing": TAG_String("north"),
+                    "type": TAG_String("right"),
+                    "waterlogged": TAG_String("false"),
+                }),
+            }),
+        ]),
+        "blocks": TAG_List(TAG_Compound, [
+            TAG_Compound({
+                "pos": TAG_List(TAG_Int, [TAG_Int(0), TAG_Int(0), TAG_Int(0)]),
+                "state": TAG_Int(0),
+                "nbt": TAG_Compound({
+                    "id": TAG_String("minecraft:chest"),
+                    "Items": TAG_List(TAG_Compound, [
+                        TAG_Compound({
+                            "Slot": TAG_Byte(0),
+                            "id": TAG_String("minecraft:potion"),
+                            "count": TAG_Int(1),
+                            "components": TAG_Compound({
+                                "minecraft:potion_contents": TAG_Compound({"potion": TAG_String("minecraft:strong_healing")}),
+                            }),
+                        }),
+                    ]),
+                }),
+            }),
+            TAG_Compound({
+                "pos": TAG_List(TAG_Int, [TAG_Int(1), TAG_Int(0), TAG_Int(0)]),
+                "state": TAG_Int(1),
+                "nbt": TAG_Compound({
+                    "id": TAG_String("minecraft:chest"),
+                    "Items": TAG_List(TAG_Compound, [
+                        TAG_Compound({
+                            "Slot": TAG_Byte(0),
+                            "id": TAG_String("minecraft:diamond_sword"),
+                            "count": TAG_Int(1),
+                            "components": TAG_Compound({
+                                "minecraft:enchantments": TAG_Compound({"minecraft:sharpness": TAG_Int(5)}),
+                            }),
+                        }),
+                    ]),
+                }),
+            }),
+        ]),
+        "entities": TAG_List(TAG_Compound, []),
+    })
+    class _DualWriter:
+        def __init__(self, target):
+            self.write = target.write
+
+        def __call__(self, data: bytes):
+            self.write(data)
+
+    with gzip.open(bp_structs / "double_test.nbt", "wb") as handle:
+        nbt.save(_DualWriter(handle), False)
+
+    subprocess.run([sys.executable, str(filter_dir / "__main__.py")], cwd=tmp_path, check=True)
+
+    with open(bp_structs / "double_test.mcstructure", "rb") as handle:
+        loaded = NBTFile(handle, little_endian=True)
+    decompress_structure(loaded)
+    bpd = loaded["structure"]["palette"]["default"]["block_position_data"]
+    left_be = bpd["0"]["block_entity_data"]
+    right_be = bpd["1"]["block_entity_data"]
+    assert (left_be["pairlead"].value, left_be["pairx"].value, left_be["pairz"].value) == (0, 1, 0)
+    assert (right_be["pairlead"].value, right_be["pairx"].value, right_be["pairz"].value) == (1, 0, 0)
+    assert (left_be["Items"][0]["Name"].value, left_be["Items"][0]["Damage"].value) == ("minecraft:potion", 22)
+    assert right_be["Items"][0]["tag"]["ench"][0]["id"].value == 9
