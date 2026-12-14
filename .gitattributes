@@ -3,3 +3,5 @@
 
 cli/data/blocksJ2B.json linguist-generated=true
 nbt-to-mcstructure/blocksJ2B.json linguist-generated=true
+cli/data/itemsJ2B.json linguist-generated=true
+nbt-to-mcstructure/itemsJ2B.json linguist-generated=true
