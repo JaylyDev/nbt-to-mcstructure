@@ -1,0 +1,35 @@
+{
+  "materials": {
+    "minecraft:amethyst": "amethyst",
+    "minecraft:copper": "copper",
+    "minecraft:diamond": "diamond",
+    "minecraft:emerald": "emerald",
+    "minecraft:gold": "gold",
+    "minecraft:iron": "iron",
+    "minecraft:lapis": "lapis",
+    "minecraft:netherite": "netherite",
+    "minecraft:quartz": "quartz",
+    "minecraft:redstone": "redstone",
+    "minecraft:resin": "resin"
+  },
+  "patterns": {
+    "minecraft:bolt": "bolt",
+    "minecraft:coast": "coast",
+    "minecraft:dune": "dune",
+    "minecraft:eye": "eye",
+    "minecraft:flow": "flow",
+    "minecraft:host": "host",
+    "minecraft:raiser": "raiser",
+    "minecraft:rib": "rib",
+    "minecraft:sentry": "sentry",
+    "minecraft:shaper": "shaper",
+    "minecraft:silence": "silence",
+    "minecraft:snout": "snout",
+    "minecraft:spire": "spire",
+    "minecraft:tide": "tide",
+    "minecraft:vex": "vex",
+    "minecraft:ward": "ward",
+    "minecraft:wayfinder": "wayfinder",
+    "minecraft:wild": "wild"
+  }
+}
