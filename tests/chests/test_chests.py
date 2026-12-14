@@ -1,5 +1,8 @@
 """Tests for chest pairing, block entity metadata, and v1/v2 output."""
 import io
+import subprocess
+import sys
+from pathlib import Path
 import pytest
 from java_structures import getStructureBlockIndex, javaToBedrock
 from pynbt import (
@@ -277,3 +280,27 @@ def test_custom_name_and_loot_table_with_seed(format_version: int):
     assert be_loot["LootTable"].value == "loot_tables/chests/simple_dungeon.json"
     assert isinstance(be_loot["LootTableSeed"], TAG_Int)
     assert "Items" not in be_loot
+
+
+def _decompressed_nbt_bytes(path: Path) -> bytes:
+    with open(path, "rb") as handle:
+        mcstruct = NBTFile(handle, little_endian=True)
+    decompress_structure(mcstruct)
+    buf = io.BytesIO()
+    mcstruct.save(buf.write, True)
+    return buf.getvalue()
+
+
+def test_chest_fixture_artifacts_match_expected(cli_dir: Path):
+    root = Path(__file__).parents[2]
+    subprocess.run(
+        [sys.executable, str(root / "cli" / "__main__.py"), "--delete-nbt-files", "false"],
+        cwd=cli_dir,
+        check=True,
+    )
+    expected_files = sorted((cli_dir / "expected").glob("*.mcstructure"))
+    assert len(expected_files) == 4
+    for expected in expected_files:
+        actual = cli_dir / "structures" / expected.name
+        assert actual.is_file(), f"Missing converted artifact for {expected.name}"
+        assert _decompressed_nbt_bytes(actual) == _decompressed_nbt_bytes(expected), expected.name

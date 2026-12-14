@@ -682,3 +682,27 @@ def test_regolith_filter_is_synced_and_converts_chests_and_items(tmp_path: Path)
     assert (right_be["pairlead"].value, right_be["pairx"].value, right_be["pairz"].value) == (1, 0, 0)
     assert (left_be["Items"][0]["Name"].value, left_be["Items"][0]["Damage"].value) == ("minecraft:potion", 22)
     assert right_be["Items"][0]["tag"]["ench"][0]["id"].value == 9
+
+
+def _decompressed_nbt_bytes(path: Path) -> bytes:
+    with open(path, "rb") as handle:
+        mcstruct = NBTFile(handle, little_endian=True)
+    decompress_structure(mcstruct)
+    buf = io.BytesIO()
+    mcstruct.save(buf.write, True)
+    return buf.getvalue()
+
+
+def test_item_fixture_artifacts_match_expected(cli_dir: Path):
+    root = Path(__file__).parents[2]
+    subprocess.run(
+        [sys.executable, str(root / "cli" / "__main__.py"), "--delete-nbt-files", "false"],
+        cwd=cli_dir,
+        check=True,
+    )
+    expected_files = sorted((cli_dir / "expected").glob("*.mcstructure"))
+    assert len(expected_files) == 3
+    for expected in expected_files:
+        actual = cli_dir / "structures" / expected.name
+        assert actual.is_file(), f"Missing converted artifact for {expected.name}"
+        assert _decompressed_nbt_bytes(actual) == _decompressed_nbt_bytes(expected), expected.name
