@@ -14,6 +14,7 @@ from pynbt import (
     TAG_Long,
 )
 from progress_bar import track
+from items import convert_items
 from structure_v1 import build_structure as build_v1_structure
 from structure_v2 import build_structure as build_v2_structure
 
@@ -85,21 +86,12 @@ TEXT_COLOR_CODES = {
     "white": "f",
 }
 
-def getItems(items):
-    itemsList = []
-
-    for index in range(len(items)):
-        itemsList.append(
-            {
-                "Count": TAG_Byte(items[index].get("count", items[index].get("Count")).value),
-                "Damage": TAG_Short(0),
-                "Name": TAG_String(items[index].get("id").value),
-                "Slot": TAG_Byte(items[index].get("Slot").value),
-                "WasPickedUp": TAG_Byte(0),
-            }
-        )
-
-    return itemsList
+def getItems(items, structure_version: str = MC_VERSION, unmapped_items: dict[str, None] | None = None):
+    return convert_items(
+        items,
+        lambda block_str: getBlockObject(block_str, "bedrock", structure_version),
+        unmapped_items=unmapped_items,
+    )
 
 def createDefaultBlockEntity(block, id):
     return TAG_Compound(
@@ -384,6 +376,7 @@ def javaToBedrock(
 
     startTime = time()
     block_position_data = {}
+    unmapped_items: dict[str, None] = {}
 
     for index, entry in enumerate(track(newBlocks,description="[green]Applying block entity")):
         if entry != -1:
@@ -412,7 +405,7 @@ def javaToBedrock(
                         {
                             "CookTime": TAG_Short(block["nbt"]["BrewTime"].value),
                             "Items": TAG_List(
-                                TAG_Compound, getItems(block["nbt"]["Items"])
+                                TAG_Compound, getItems(block["nbt"]["Items"], structure_version, unmapped_items)
                             ),
                         }
                     )
@@ -479,7 +472,9 @@ def javaToBedrock(
                             seed = block_nbt["LootTableSeed"].value
                             be_data["LootTableSeed"] = TAG_Int(((seed + 0x80000000) & 0xFFFFFFFF) - 0x80000000)
                     else:
-                        be_data["Items"] = TAG_List(TAG_Compound, getItems(block_nbt.get("Items", [])))
+                        be_data["Items"] = TAG_List(
+                            TAG_Compound, getItems(block_nbt.get("Items", []), structure_version, unmapped_items)
+                        )
                     continue
                 case "minecraft:command_block" | "minecraft:repeating_command_block" | "minecraft:chain_command_block":
                     nbt = block["nbt"]
@@ -563,7 +558,7 @@ def javaToBedrock(
                                 block["nbt"].get("lit_total_time",block["nbt"].get("CookTimeTotal")).value
                             ),
                             "Items": TAG_List(
-                                TAG_Compound, getItems(block["nbt"]["Items"])
+                                TAG_Compound, getItems(block["nbt"]["Items"], structure_version, unmapped_items)
                             ),
                         }
                     )
@@ -732,6 +727,8 @@ def javaToBedrock(
     print(f"Finished applying block entity in {round((time() - startTime) * 1000, 2)} ms")
     if unmapped_blocks:
         warnings.warn(f"Structure '{structure_id}' has {len(unmapped_blocks)} unmapped block(s) left unassigned (-1): {', '.join(unmapped_blocks)}")
+    if unmapped_items:
+        warnings.warn(f"Structure '{structure_id}' has {len(unmapped_items)} unmapped item(s) kept as-is: {', '.join(unmapped_items)}")
     if format_version == 1:
         return build_v1_structure(
             oldsize, newBlocks, newBlocks2, newPalette, block_position_data, []
