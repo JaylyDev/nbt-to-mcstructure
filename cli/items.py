@@ -17,111 +17,30 @@ with open(os.path.join(script_dir, "config.json"), "r", encoding="utf-8") as f:
     _config = json.load(f)
 _data_dir = os.path.join(script_dir, _config["data_path"])
 
-with open(os.path.join(_data_dir, "itemsJ2B.json"), "r", encoding="utf-8") as f:
-    itemsj2b: dict[str, dict] = json.load(f)
 
-with open(os.path.join(_data_dir, "enchantmentsJ2B.json"), "r", encoding="utf-8") as f:
-    enchantmentsj2b: dict[str, int] = json.load(f)
+def _load_data(filename: str):
+    with open(os.path.join(_data_dir, filename), "r", encoding="utf-8") as handle:
+        return json.load(handle)
 
-with open(os.path.join(_data_dir, "potionsJ2B.json"), "r", encoding="utf-8") as f:
-    potionsj2b: dict[str, int] = json.load(f)
 
-with open(os.path.join(_data_dir, "instrumentsJ2B.json"), "r", encoding="utf-8") as f:
-    instrumentsj2b: dict[str, int] = json.load(f)
+itemsj2b: dict[str, dict] = _load_data("itemsJ2B.json")
+enchantmentsj2b: dict[str, int] = _load_data("enchantmentsJ2B.json")
+potionsj2b: dict[str, int] = _load_data("potionsJ2B.json")
+instrumentsj2b: dict[str, int] = _load_data("instrumentsJ2B.json")
+stew_effectsj2b: dict[str, int] = _load_data("stew_effectsJ2B.json")
+banner_patternsj2b: dict[str, str] = _load_data("banner_patternsJ2B.json")
+trimsj2b: dict[str, dict[str, str]] = _load_data("trimsJ2B.json")
+_item_metadata: dict = _load_data("item_metadata.json")
 
-with open(os.path.join(_data_dir, "stew_effectsJ2B.json"), "r", encoding="utf-8") as f:
-    stew_effectsj2b: dict[str, int] = json.load(f)
-
-with open(os.path.join(_data_dir, "banner_patternsJ2B.json"), "r", encoding="utf-8") as f:
-    banner_patternsj2b: dict[str, str] = json.load(f)
-
-with open(os.path.join(_data_dir, "trimsJ2B.json"), "r", encoding="utf-8") as f:
-    trimsj2b: dict[str, dict[str, str]] = json.load(f)
-
-TEXT_COLOR_CODES = {
-    "black": "0",
-    "dark_blue": "1",
-    "dark_green": "2",
-    "dark_aqua": "3",
-    "dark_red": "4",
-    "dark_purple": "5",
-    "gold": "6",
-    "gray": "7",
-    "dark_gray": "8",
-    "blue": "9",
-    "green": "a",
-    "aqua": "b",
-    "red": "c",
-    "light_purple": "d",
-    "yellow": "e",
-    "white": "f",
+TEXT_COLOR_CODES: dict[str, str] = _item_metadata["text_color_codes"]
+BEDROCK_DYE_COLORS: dict[str, int] = _item_metadata["dye_colors"]
+FIREWORK_DYE_RGB: list[list[int]] = _item_metadata["firework_dye_rgb"]
+EXACT_FIREWORK_RGB: dict[int, int] = {
+    int(hex_rgb, 16): code for hex_rgb, code in _item_metadata["exact_firework_rgb"].items()
 }
-
-BEDROCK_DYE_COLORS = {
-    "black": 0,
-    "red": 1,
-    "green": 2,
-    "brown": 3,
-    "blue": 4,
-    "purple": 5,
-    "cyan": 6,
-    "light_gray": 7,
-    "gray": 8,
-    "pink": 9,
-    "lime": 10,
-    "yellow": 11,
-    "light_blue": 12,
-    "magenta": 13,
-    "orange": 14,
-    "white": 15,
-}
-
-FIREWORK_DYE_RGB = (
-    (0, 0x1E, 0x1B, 0x1B),
-    (1, 0xB3, 0x31, 0x2C),
-    (2, 0x3B, 0x51, 0x1A),
-    (3, 0x51, 0x30, 0x1A),
-    (4, 0x25, 0x31, 0x92),
-    (5, 0x7B, 0x2F, 0xBE),
-    (6, 0x28, 0x76, 0x97),
-    (7, 0xAB, 0xAB, 0xAB),
-    (8, 0x43, 0x43, 0x43),
-    (9, 0xD8, 0x81, 0x98),
-    (10, 0x41, 0xCD, 0x34),
-    (11, 0xDE, 0xCF, 0x2A),
-    (12, 0x66, 0x89, 0xD3),
-    (13, 0xC3, 0x54, 0xCD),
-    (14, 0xEB, 0x88, 0x44),
-    (15, 0xF0, 0xF0, 0xF0),
-)
-
-EXACT_FIREWORK_RGB = {
-    0xFF0000: 1,
-    0x00FF00: 10,
-    0x0000FF: 4,
-    0xFFFF00: 11,
-    0xFFFFFF: 15,
-    0x000000: 0,
-}
-
-FIREWORK_SHAPES = {
-    "small_ball": 0,
-    "large_ball": 1,
-    "star": 2,
-    "creeper": 3,
-    "burst": 4,
-}
-
-LEGACY_EFFECT_IDS = {
-    8: "minecraft:jump_boost",
-    10: "minecraft:regeneration",
-    12: "minecraft:fire_resistance",
-    15: "minecraft:blindness",
-    16: "minecraft:night_vision",
-    18: "minecraft:weakness",
-    19: "minecraft:poison",
-    20: "minecraft:wither",
-    23: "minecraft:saturation",
+FIREWORK_SHAPES: dict[str, int] = _item_metadata["firework_shapes"]
+LEGACY_EFFECT_IDS: dict[int, str] = {
+    int(effect_id): name for effect_id, name in _item_metadata["legacy_effect_ids"].items()
 }
 
 
@@ -367,18 +286,9 @@ def _convert_book_pages(pages_tag, parse_json: bool) -> list[dict]:
     return pages
 
 
-def _build_item_tag(
-    java_id: str,
-    bedrock_name: str,
-    java_item,
-    block_builder,
-    unmapped_items: dict[str, None] | None,
-) -> dict:
-    components = java_item.get("components")
-    legacy_tag = java_item.get("tag")
-    be_tag: dict = {}
-
-    # Durability damage, unbreakable, and repair cost
+def _apply_common_tags(be_tag: dict, components, legacy_tag) -> None:
+    display: dict = {}
+    dyed_rgb: int | None = None
     if components is not None:
         if "minecraft:damage" in components:
             be_tag["Damage"] = TAG_Int(components["minecraft:damage"].value)
@@ -386,17 +296,6 @@ def _build_item_tag(
             be_tag["Unbreakable"] = TAG_Byte(1)
         if "minecraft:repair_cost" in components:
             be_tag["RepairCost"] = TAG_Int(components["minecraft:repair_cost"].value)
-    elif legacy_tag is not None:
-        if "Damage" in legacy_tag:
-            be_tag["Damage"] = TAG_Int(legacy_tag["Damage"].value)
-        if "Unbreakable" in legacy_tag and legacy_tag["Unbreakable"].value:
-            be_tag["Unbreakable"] = TAG_Byte(1)
-        if "RepairCost" in legacy_tag:
-            be_tag["RepairCost"] = TAG_Int(legacy_tag["RepairCost"].value)
-
-    # Display name and lore
-    display: dict = {}
-    if components is not None:
         if "minecraft:custom_name" in components:
             display["Name"] = TAG_String(parse_text_tag(components["minecraft:custom_name"]))
         if "minecraft:lore" in components:
@@ -404,33 +303,38 @@ def _build_item_tag(
                 TAG_String,
                 [TAG_String(parse_text_tag(line)) for line in components["minecraft:lore"]],
             )
-    elif legacy_tag is not None and "display" in legacy_tag:
-        leg_disp = legacy_tag["display"]
-        if "Name" in leg_disp:
-            display["Name"] = TAG_String(parse_text_tag(leg_disp["Name"]))
-        if "Lore" in leg_disp:
-            display["Lore"] = TAG_List(
-                TAG_String,
-                [TAG_String(parse_text_tag(line)) for line in leg_disp["Lore"]],
-            )
-        if "color" in leg_disp:
-            rgb = leg_disp["color"].value & 0xFFFFFF
-            be_tag["customColor"] = TAG_Int(rgb - 0x1000000)
+        if "minecraft:dyed_color" in components:
+            dyed = components["minecraft:dyed_color"]
+            rgb_tag = dyed["rgb"] if isinstance(dyed, (dict, TAG_Compound)) and "rgb" in dyed else dyed
+            dyed_rgb = rgb_tag.value
+    elif legacy_tag is not None:
+        if "Damage" in legacy_tag:
+            be_tag["Damage"] = TAG_Int(legacy_tag["Damage"].value)
+        if "Unbreakable" in legacy_tag and legacy_tag["Unbreakable"].value:
+            be_tag["Unbreakable"] = TAG_Byte(1)
+        if "RepairCost" in legacy_tag:
+            be_tag["RepairCost"] = TAG_Int(legacy_tag["RepairCost"].value)
+        if "display" in legacy_tag:
+            leg_disp = legacy_tag["display"]
+            if "Name" in leg_disp:
+                display["Name"] = TAG_String(parse_text_tag(leg_disp["Name"]))
+            if "Lore" in leg_disp:
+                display["Lore"] = TAG_List(
+                    TAG_String,
+                    [TAG_String(parse_text_tag(line)) for line in leg_disp["Lore"]],
+                )
+            if "color" in leg_disp:
+                dyed_rgb = leg_disp["color"].value
+
     if display:
         be_tag["display"] = TAG_Compound(display)
+    if dyed_rgb is not None:
+        be_tag["customColor"] = TAG_Int((dyed_rgb & 0xFFFFFF) - 0x1000000)
 
-    # Dyed color (1.20.5+ component)
-    if components is not None and "minecraft:dyed_color" in components:
-        dyed = components["minecraft:dyed_color"]
-        rgb_tag = dyed["rgb"] if isinstance(dyed, (dict, TAG_Compound)) and "rgb" in dyed else dyed
-        be_tag["customColor"] = TAG_Int((rgb_tag.value & 0xFFFFFF) - 0x1000000)
-
-    # Enchantments
     ench_list = _extract_enchantments(components, legacy_tag)
     if ench_list:
         be_tag["ench"] = TAG_List(TAG_Compound, ench_list)
 
-    # Armor trim
     trim_comp = None
     if components is not None and "minecraft:trim" in components:
         trim_comp = components["minecraft:trim"]
@@ -440,61 +344,61 @@ def _build_item_tag(
         mat = trimsj2b["materials"].get(trim_comp["material"].value)
         pat = trimsj2b["patterns"].get(trim_comp["pattern"].value)
         if mat and pat:
-            be_tag["Trim"] = TAG_Compound({
-                "Material": TAG_String(mat),
-                "Pattern": TAG_String(pat),
-            })
+            be_tag["Trim"] = TAG_Compound({"Material": TAG_String(mat), "Pattern": TAG_String(pat)})
 
-    # Books
+
+def _apply_book_tags(be_tag: dict, bedrock_name: str, components, legacy_tag) -> None:
     if bedrock_name == "minecraft:written_book":
+        source = None
+        title = ""
         if components is not None and "minecraft:written_book_content" in components:
-            wb = components["minecraft:written_book_content"]
-            title_tag = wb["title"] if "title" in wb else None
-            title = parse_text_tag(title_tag["raw"] if isinstance(title_tag, (dict, TAG_Compound)) and "raw" in title_tag else title_tag) if title_tag is not None else ""
-            be_tag["author"] = TAG_String(wb["author"].value if "author" in wb else "")
-            be_tag["title"] = TAG_String(title)
-            be_tag["generation"] = TAG_Int(wb["generation"].value if "generation" in wb else 0)
-            be_tag["xuid"] = TAG_String("")
-            if "pages" in wb:
-                be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(wb["pages"], True))
+            source = components["minecraft:written_book_content"]
+            title_tag = source.get("title")
+            if title_tag is not None:
+                raw_title = title_tag["raw"] if isinstance(title_tag, (dict, TAG_Compound)) and "raw" in title_tag else title_tag
+                title = parse_text_tag(raw_title)
         elif legacy_tag is not None:
-            be_tag["author"] = TAG_String(legacy_tag["author"].value if "author" in legacy_tag else "")
-            be_tag["title"] = TAG_String(legacy_tag["title"].value if "title" in legacy_tag else "")
-            be_tag["generation"] = TAG_Int(legacy_tag["generation"].value if "generation" in legacy_tag else 0)
-            be_tag["xuid"] = TAG_String("")
-            if "pages" in legacy_tag:
-                be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(legacy_tag["pages"], True))
-    elif bedrock_name == "minecraft:writable_book":
-        if components is not None and "minecraft:writable_book_content" in components:
-            wb = components["minecraft:writable_book_content"]
-            if "pages" in wb:
-                be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(wb["pages"], False))
-        elif legacy_tag is not None and "pages" in legacy_tag:
-            be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(legacy_tag["pages"], False))
+            source = legacy_tag
+            title = legacy_tag["title"].value if "title" in legacy_tag else ""
+        if source is None:
+            return
+        be_tag["author"] = TAG_String(source["author"].value if "author" in source else "")
+        be_tag["title"] = TAG_String(title)
+        be_tag["generation"] = TAG_Int(source["generation"].value if "generation" in source else 0)
+        be_tag["xuid"] = TAG_String("")
+        if "pages" in source:
+            be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(source["pages"], True))
+        return
 
-    # Fireworks
+    if bedrock_name == "minecraft:writable_book":
+        source = None
+        if components is not None and "minecraft:writable_book_content" in components:
+            source = components["minecraft:writable_book_content"]
+        elif legacy_tag is not None:
+            source = legacy_tag
+        if source is not None and "pages" in source:
+            be_tag["pages"] = TAG_List(TAG_Compound, _convert_book_pages(source["pages"], False))
+
+
+def _apply_firework_tags(be_tag: dict, bedrock_name: str, components, legacy_tag) -> None:
     if bedrock_name == "minecraft:firework_rocket":
         if components is not None and "minecraft:fireworks" in components:
             fw = components["minecraft:fireworks"]
-            explosions = [
-                _convert_firework_explosion(ex, True)
-                for ex in fw.get("explosions", [])
-            ]
-            be_tag["Fireworks"] = TAG_Compound({
-                "Flight": TAG_Byte(fw["flight_duration"].value if "flight_duration" in fw else 1),
-                "Explosions": TAG_List(TAG_Compound, explosions),
-            })
+            explosions = [_convert_firework_explosion(ex, True) for ex in fw.get("explosions", [])]
+            flight = fw["flight_duration"].value if "flight_duration" in fw else 1
         elif legacy_tag is not None and "Fireworks" in legacy_tag:
             fw = legacy_tag["Fireworks"]
-            explosions = [
-                _convert_firework_explosion(ex, False)
-                for ex in fw.get("Explosions", [])
-            ]
-            be_tag["Fireworks"] = TAG_Compound({
-                "Flight": TAG_Byte(fw["Flight"].value if "Flight" in fw else 1),
-                "Explosions": TAG_List(TAG_Compound, explosions),
-            })
-    elif bedrock_name == "minecraft:firework_star":
+            explosions = [_convert_firework_explosion(ex, False) for ex in fw.get("Explosions", [])]
+            flight = fw["Flight"].value if "Flight" in fw else 1
+        else:
+            return
+        be_tag["Fireworks"] = TAG_Compound({
+            "Flight": TAG_Byte(flight),
+            "Explosions": TAG_List(TAG_Compound, explosions),
+        })
+        return
+
+    if bedrock_name == "minecraft:firework_star":
         if components is not None and "minecraft:firework_explosion" in components:
             be_tag["FireworksItem"] = TAG_Compound(
                 _convert_firework_explosion(components["minecraft:firework_explosion"], True)
@@ -504,7 +408,8 @@ def _build_item_tag(
                 _convert_firework_explosion(legacy_tag["Explosion"], False)
             )
 
-    # Banners & Shields
+
+def _apply_banner_shield_tags(be_tag: dict, bedrock_name: str, components, legacy_tag) -> None:
     if bedrock_name == "minecraft:banner":
         is_ominous = (
             components is not None
@@ -514,22 +419,21 @@ def _build_item_tag(
         be_tag["Type"] = TAG_Int(1 if is_ominous else 0)
         if components is not None and "minecraft:banner_patterns" in components:
             be_tag["Patterns"] = TAG_List(
-                TAG_Compound,
-                _convert_banner_patterns(components["minecraft:banner_patterns"], True),
+                TAG_Compound, _convert_banner_patterns(components["minecraft:banner_patterns"], True)
             )
         elif legacy_tag is not None and "BlockEntityTag" in legacy_tag and "Patterns" in legacy_tag["BlockEntityTag"]:
             be_tag["Patterns"] = TAG_List(
-                TAG_Compound,
-                _convert_banner_patterns(legacy_tag["BlockEntityTag"]["Patterns"], False),
+                TAG_Compound, _convert_banner_patterns(legacy_tag["BlockEntityTag"]["Patterns"], False)
             )
-    elif bedrock_name == "minecraft:shield":
+        return
+
+    if bedrock_name == "minecraft:shield":
         if components is not None:
             if "minecraft:base_color" in components:
                 be_tag["Base"] = TAG_Int(BEDROCK_DYE_COLORS.get(components["minecraft:base_color"].value, 15))
             if "minecraft:banner_patterns" in components:
                 be_tag["Patterns"] = TAG_List(
-                    TAG_Compound,
-                    _convert_banner_patterns(components["minecraft:banner_patterns"], True),
+                    TAG_Compound, _convert_banner_patterns(components["minecraft:banner_patterns"], True)
                 )
         elif legacy_tag is not None and "BlockEntityTag" in legacy_tag:
             bet = legacy_tag["BlockEntityTag"]
@@ -537,54 +441,63 @@ def _build_item_tag(
                 be_tag["Base"] = TAG_Int(15 - bet["Base"].value)
             if "Patterns" in bet:
                 be_tag["Patterns"] = TAG_List(
-                    TAG_Compound,
-                    _convert_banner_patterns(bet["Patterns"], False),
+                    TAG_Compound, _convert_banner_patterns(bet["Patterns"], False)
                 )
 
-    # Shulker box nested Items
+
+def _apply_container_tags(
+    be_tag: dict,
+    bedrock_name: str,
+    components,
+    legacy_tag,
+    block_builder,
+    unmapped_items: dict[str, None] | None,
+) -> None:
     if bedrock_name.endswith("shulker_box"):
+        nested = []
         if components is not None and "minecraft:container" in components:
             nested = [
-                convert_item(
-                    entry["item"],
-                    block_builder,
-                    slot=entry["slot"].value,
-                    unmapped_items=unmapped_items,
-                )
+                convert_item(entry["item"], block_builder, slot=entry["slot"].value, unmapped_items=unmapped_items)
                 for entry in components["minecraft:container"]
             ]
-            if nested:
-                be_tag["Items"] = TAG_List(TAG_Compound, nested)
         elif legacy_tag is not None and "BlockEntityTag" in legacy_tag and "Items" in legacy_tag["BlockEntityTag"]:
             nested = [
                 convert_item(entry, block_builder, unmapped_items=unmapped_items)
                 for entry in legacy_tag["BlockEntityTag"]["Items"]
             ]
-            if nested:
-                be_tag["Items"] = TAG_List(TAG_Compound, nested)
+        if nested:
+            be_tag["Items"] = TAG_List(TAG_Compound, nested)
+        return
 
-    # Bundle nested Items
     if bedrock_name == "minecraft:bundle" or bedrock_name.endswith("_bundle"):
+        entries = None
         if components is not None and "minecraft:bundle_contents" in components:
-            nested = [
-                convert_item(
-                    entry,
-                    block_builder,
-                    slot=idx,
-                    unmapped_items=unmapped_items,
-                )
-                for idx, entry in enumerate(components["minecraft:bundle_contents"])
-            ]
-            if nested:
-                be_tag["storage_item_component_content"] = TAG_List(TAG_Compound, nested)
+            entries = components["minecraft:bundle_contents"]
         elif legacy_tag is not None and "Items" in legacy_tag:
+            entries = legacy_tag["Items"]
+        if entries is not None:
             nested = [
                 convert_item(entry, block_builder, slot=idx, unmapped_items=unmapped_items)
-                for idx, entry in enumerate(legacy_tag["Items"])
+                for idx, entry in enumerate(entries)
             ]
             if nested:
                 be_tag["storage_item_component_content"] = TAG_List(TAG_Compound, nested)
 
+
+def _build_item_tag(
+    bedrock_name: str,
+    java_item,
+    block_builder,
+    unmapped_items: dict[str, None] | None,
+) -> dict:
+    components = java_item.get("components")
+    legacy_tag = java_item.get("tag")
+    be_tag: dict = {}
+    _apply_common_tags(be_tag, components, legacy_tag)
+    _apply_book_tags(be_tag, bedrock_name, components, legacy_tag)
+    _apply_firework_tags(be_tag, bedrock_name, components, legacy_tag)
+    _apply_banner_shield_tags(be_tag, bedrock_name, components, legacy_tag)
+    _apply_container_tags(be_tag, bedrock_name, components, legacy_tag, block_builder, unmapped_items)
     return be_tag
 
 
@@ -633,26 +546,21 @@ def convert_item(
 
     components = java_item.get("components")
     legacy_tag = java_item.get("tag")
-    if components is not None:
-        if "minecraft:can_place_on" in components:
-            blocks = _extract_block_predicate_list(components["minecraft:can_place_on"])
+    for comp_key, tag_key, out_key in (
+        ("minecraft:can_place_on", "CanPlaceOn", "CanPlaceOn"),
+        ("minecraft:can_break", "CanDestroy", "CanDestroy"),
+    ):
+        raw_pred = None
+        if components is not None and comp_key in components:
+            raw_pred = components[comp_key]
+        elif legacy_tag is not None and tag_key in legacy_tag:
+            raw_pred = legacy_tag[tag_key]
+        if raw_pred is not None:
+            blocks = _extract_block_predicate_list(raw_pred)
             if blocks:
-                result["CanPlaceOn"] = TAG_List(TAG_String, [TAG_String(b) for b in blocks])
-        if "minecraft:can_break" in components:
-            blocks = _extract_block_predicate_list(components["minecraft:can_break"])
-            if blocks:
-                result["CanDestroy"] = TAG_List(TAG_String, [TAG_String(b) for b in blocks])
-    elif legacy_tag is not None:
-        if "CanPlaceOn" in legacy_tag:
-            blocks = _extract_block_predicate_list(legacy_tag["CanPlaceOn"])
-            if blocks:
-                result["CanPlaceOn"] = TAG_List(TAG_String, [TAG_String(b) for b in blocks])
-        if "CanDestroy" in legacy_tag:
-            blocks = _extract_block_predicate_list(legacy_tag["CanDestroy"])
-            if blocks:
-                result["CanDestroy"] = TAG_List(TAG_String, [TAG_String(b) for b in blocks])
+                result[out_key] = TAG_List(TAG_String, [TAG_String(b) for b in blocks])
 
-    be_tag = _build_item_tag(java_id, bedrock_name, java_item, block_builder, unmapped_items)
+    be_tag = _build_item_tag(bedrock_name, java_item, block_builder, unmapped_items)
     if be_tag:
         result["tag"] = TAG_Compound(be_tag)
     return result

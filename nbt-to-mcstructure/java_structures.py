@@ -30,6 +30,7 @@ blocksj2b_path = os.path.join(data_dir, "blocksJ2B.json")
 bedsj2b_path = os.path.join(data_dir, "bedsJ2B.json")
 skullj2b_path = os.path.join(data_dir, "skullJ2B.json")
 blockstates_path = os.path.join(data_dir, "blockstates.json")
+chests_path = os.path.join(data_dir, "chests.json")
 
 # Load JSON files
 with open(blocksj2b_path, "r") as f:
@@ -44,21 +45,11 @@ with open(skullj2b_path, "r") as f:
 with open(blockstates_path, "r") as f:
     blockstates = json.load(f)
 
+with open(chests_path, "r", encoding="utf-8") as f:
+    chest_blocks = frozenset(json.load(f))
+
 MC_VERSION = "1.26.70.26"
 DEFAULT_FORMAT_VERSION = 2
-
-CHEST_BLOCK_IDS = frozenset({
-    "minecraft:chest",
-    "minecraft:trapped_chest",
-    "minecraft:copper_chest",
-    "minecraft:exposed_copper_chest",
-    "minecraft:weathered_copper_chest",
-    "minecraft:oxidized_copper_chest",
-    "minecraft:waxed_copper_chest",
-    "minecraft:waxed_exposed_copper_chest",
-    "minecraft:waxed_weathered_copper_chest",
-    "minecraft:waxed_oxidized_copper_chest",
-})
 
 DOUBLE_CHEST_RIGHT_OFFSET = {
     "north": (1, 0),
@@ -66,6 +57,100 @@ DOUBLE_CHEST_RIGHT_OFFSET = {
     "south": (-1, 0),
     "west": (0, -1),
 }
+
+
+def _find_chest_partner(
+    block,
+    block_name: str,
+    palette,
+    oldsize,
+    newBlocks: list[int],
+    newPalette: list[dict],
+    original_blocks_by_index: dict,
+):
+    props = _java_palette_props(palette[block["state"].value])
+    chest_type = props.get("type", "single")
+    facing = props.get("facing")
+    if chest_type not in ("left", "right") or facing not in DOUBLE_CHEST_RIGHT_OFFSET:
+        return None
+    dx, dz = DOUBLE_CHEST_RIGHT_OFFSET[facing]
+    if chest_type == "right":
+        dx, dz = -dx, -dz
+    px = block["pos"][0].value + dx
+    py = block["pos"][1].value
+    pz = block["pos"][2].value + dz
+    if not (0 <= px < oldsize[0].value and 0 <= pz < oldsize[2].value):
+        return None
+    partner_idx = getStructureBlockIndex(oldsize[1].value, oldsize[2].value, px, py, pz)
+    partner_entry = newBlocks[partner_idx]
+    partner_block = original_blocks_by_index.get(partner_idx)
+    if partner_entry == -1 or partner_block is None:
+        return None
+    if newPalette[partner_entry]["name"].value != block_name:
+        return None
+    partner_props = _java_palette_props(palette[partner_block["state"].value])
+    expected_type = "right" if chest_type == "left" else "left"
+    if partner_props.get("facing") != facing or partner_props.get("type") != expected_type:
+        return None
+    pairlead = 1 if chest_type == "right" else 0
+    return px, pz, pairlead, partner_block
+
+
+def _build_chest_block_entity(
+    block,
+    block_name: str,
+    palette,
+    oldsize,
+    newBlocks: list[int],
+    newPalette: list[dict],
+    original_blocks_by_index: dict,
+    structure_version: str,
+    unmapped_items: dict[str, None],
+) -> TAG_Compound:
+    be_id = "Barrel" if block_name == "minecraft:barrel" else "Chest"
+    wrapper = createDefaultBlockEntity(block, be_id)
+    be_data = wrapper["block_entity_data"]
+    be_data.update({"BlockEntityVersion": TAG_Int(0), "Findable": TAG_Byte(0)})
+    block_nbt = block.get("nbt") or {}
+
+    partner = None
+    if block_name in chest_blocks:
+        partner = _find_chest_partner(
+            block, block_name, palette, oldsize, newBlocks, newPalette, original_blocks_by_index
+        )
+
+    if partner is not None:
+        px, pz, pairlead, partner_block = partner
+        be_data.update({
+            "pairlead": TAG_Byte(pairlead),
+            "pairx": TAG_Int(px),
+            "pairz": TAG_Int(pz),
+        })
+        if pairlead == 1:
+            partner_nbt = partner_block.get("nbt") or {}
+            custom_name = block_nbt.get("CustomName") or partner_nbt.get("CustomName")
+            if custom_name is not None:
+                be_data["CustomName"] = TAG_String(getCustomName(custom_name))
+    else:
+        be_data["forceunpair"] = TAG_Byte(1)
+        if "CustomName" in block_nbt:
+            be_data["CustomName"] = TAG_String(getCustomName(block_nbt["CustomName"]))
+
+    if "LootTable" in block_nbt:
+        lt = block_nbt["LootTable"].value.removeprefix("minecraft:")
+        if not lt.startswith("loot_tables/"):
+            lt = f"loot_tables/{lt}"
+        if not lt.endswith(".json"):
+            lt = f"{lt}.json"
+        be_data["LootTable"] = TAG_String(lt)
+        if "LootTableSeed" in block_nbt:
+            seed = block_nbt["LootTableSeed"].value
+            be_data["LootTableSeed"] = TAG_Int(((seed + 0x80000000) & 0xFFFFFFFF) - 0x80000000)
+    else:
+        be_data["Items"] = TAG_List(
+            TAG_Compound, getItems(block_nbt.get("Items", []), structure_version, unmapped_items)
+        )
+    return wrapper
 
 def getItems(items, structure_version: str = MC_VERSION, unmapped_items: dict[str, None] | None = None):
     return convert_items(
@@ -345,71 +430,18 @@ def javaToBedrock(
                         }
                     )
                     continue
-                case block_name if block_name in CHEST_BLOCK_IDS or block_name == "minecraft:barrel":
-                    be_id = "Barrel" if block_name == "minecraft:barrel" else "Chest"
-                    block_position_data[str(index)] = createDefaultBlockEntity(block, be_id)
-                    be_data = block_position_data[str(index)]["block_entity_data"]
-                    be_data.update({
-                        "BlockEntityVersion": TAG_Int(0),
-                        "Findable": TAG_Byte(0),
-                    })
-                    block_nbt = block.get("nbt") or {}
-
-                    partner_nbt = None
-                    paired = False
-                    pairlead = None
-                    if block_name in CHEST_BLOCK_IDS:
-                        props = _java_palette_props(palette[block["state"].value])
-                        chest_type = props.get("type", "single")
-                        facing = props.get("facing")
-                        if chest_type in ("left", "right") and facing in DOUBLE_CHEST_RIGHT_OFFSET:
-                            dx, dz = DOUBLE_CHEST_RIGHT_OFFSET[facing]
-                            if chest_type == "right":
-                                dx, dz = -dx, -dz
-                            bx, by, bz = block["pos"][0].value, block["pos"][1].value, block["pos"][2].value
-                            px, pz = bx + dx, bz + dz
-                            if 0 <= px < oldsize[0].value and 0 <= pz < oldsize[2].value:
-                                partner_idx = getStructureBlockIndex(oldsize[1].value, oldsize[2].value, px, by, pz)
-                                partner_entry = newBlocks[partner_idx]
-                                partner_block = original_blocks_by_index.get(partner_idx)
-                                if partner_entry != -1 and partner_block is not None and newPalette[partner_entry]["name"].value == block_name:
-                                    partner_props = _java_palette_props(palette[partner_block["state"].value])
-                                    expected_partner_type = "right" if chest_type == "left" else "left"
-                                    if partner_props.get("facing") == facing and partner_props.get("type") == expected_partner_type:
-                                        paired = True
-                                        pairlead = 1 if chest_type == "right" else 0
-                                        partner_nbt = partner_block.get("nbt") or {}
-                                        be_data.update({
-                                            "pairlead": TAG_Byte(pairlead),
-                                            "pairx": TAG_Int(px),
-                                            "pairz": TAG_Int(pz),
-                                        })
-                    if not paired:
-                        be_data["forceunpair"] = TAG_Byte(1)
-
-                    if paired and pairlead == 1:
-                        custom_name_tag = block_nbt.get("CustomName") or (partner_nbt.get("CustomName") if partner_nbt else None)
-                        if custom_name_tag is not None:
-                            be_data["CustomName"] = TAG_String(getCustomName(custom_name_tag))
-                    elif not paired and "CustomName" in block_nbt:
-                        be_data["CustomName"] = TAG_String(getCustomName(block_nbt["CustomName"]))
-
-                    if "LootTable" in block_nbt:
-                        lt = block_nbt["LootTable"].value
-                        if lt.startswith("minecraft:"):
-                            lt = lt[10:]
-                        if not lt.startswith("loot_tables/"):
-                            lt = f"loot_tables/{lt}"
-                        if not lt.endswith(".json"):
-                            lt = f"{lt}.json"
-                        be_data["LootTable"] = TAG_String(lt)
-                        if "LootTableSeed" in block_nbt:
-                            seed = block_nbt["LootTableSeed"].value
-                            be_data["LootTableSeed"] = TAG_Int(((seed + 0x80000000) & 0xFFFFFFFF) - 0x80000000)
-                    else:
-                        be_data["Items"] = TAG_List(
-                            TAG_Compound, getItems(block_nbt.get("Items", []), structure_version, unmapped_items)
-                        )
+                case block_name if block_name in chest_blocks or block_name == "minecraft:barrel":
+                    block_position_data[str(index)] = _build_chest_block_entity(
+                        block,
+                        block_name,
+                        palette,
+                        oldsize,
+                        newBlocks,
+                        newPalette,
+                        original_blocks_by_index,
+                        structure_version,
+                        unmapped_items,
+                    )
                     continue
                 case "minecraft:command_block" | "minecraft:repeating_command_block" | "minecraft:chain_command_block":
                     nbt = block["nbt"]

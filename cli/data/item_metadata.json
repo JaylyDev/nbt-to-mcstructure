@@ -1,0 +1,82 @@
+{
+  "text_color_codes": {
+    "black": "0",
+    "dark_blue": "1",
+    "dark_green": "2",
+    "dark_aqua": "3",
+    "dark_red": "4",
+    "dark_purple": "5",
+    "gold": "6",
+    "gray": "7",
+    "dark_gray": "8",
+    "blue": "9",
+    "green": "a",
+    "aqua": "b",
+    "red": "c",
+    "light_purple": "d",
+    "yellow": "e",
+    "white": "f"
+  },
+  "dye_colors": {
+    "black": 0,
+    "red": 1,
+    "green": 2,
+    "brown": 3,
+    "blue": 4,
+    "purple": 5,
+    "cyan": 6,
+    "light_gray": 7,
+    "gray": 8,
+    "pink": 9,
+    "lime": 10,
+    "yellow": 11,
+    "light_blue": 12,
+    "magenta": 13,
+    "orange": 14,
+    "white": 15
+  },
+  "firework_dye_rgb": [
+    [0, 30, 27, 27],
+    [1, 179, 49, 44],
+    [2, 59, 81, 26],
+    [3, 81, 48, 26],
+    [4, 37, 49, 146],
+    [5, 123, 47, 190],
+    [6, 40, 118, 151],
+    [7, 171, 171, 171],
+    [8, 67, 67, 67],
+    [9, 216, 129, 152],
+    [10, 65, 205, 52],
+    [11, 222, 207, 42],
+    [12, 102, 137, 211],
+    [13, 195, 84, 205],
+    [14, 235, 136, 68],
+    [15, 240, 240, 240]
+  ],
+  "exact_firework_rgb": {
+    "ff0000": 1,
+    "00ff00": 10,
+    "0000ff": 4,
+    "ffff00": 11,
+    "ffffff": 15,
+    "000000": 0
+  },
+  "firework_shapes": {
+    "small_ball": 0,
+    "large_ball": 1,
+    "star": 2,
+    "creeper": 3,
+    "burst": 4
+  },
+  "legacy_effect_ids": {
+    "8": "minecraft:jump_boost",
+    "10": "minecraft:regeneration",
+    "12": "minecraft:fire_resistance",
+    "15": "minecraft:blindness",
+    "16": "minecraft:night_vision",
+    "18": "minecraft:weakness",
+    "19": "minecraft:poison",
+    "20": "minecraft:wither",
+    "23": "minecraft:saturation"
+  }
+}
