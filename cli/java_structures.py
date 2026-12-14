@@ -46,6 +46,45 @@ with open(blockstates_path, "r") as f:
 MC_VERSION = "1.26.70.26"
 DEFAULT_FORMAT_VERSION = 2
 
+CHEST_BLOCK_IDS = frozenset({
+    "minecraft:chest",
+    "minecraft:trapped_chest",
+    "minecraft:copper_chest",
+    "minecraft:exposed_copper_chest",
+    "minecraft:weathered_copper_chest",
+    "minecraft:oxidized_copper_chest",
+    "minecraft:waxed_copper_chest",
+    "minecraft:waxed_exposed_copper_chest",
+    "minecraft:waxed_weathered_copper_chest",
+    "minecraft:waxed_oxidized_copper_chest",
+})
+
+DOUBLE_CHEST_RIGHT_OFFSET = {
+    "north": (1, 0),
+    "east": (0, 1),
+    "south": (-1, 0),
+    "west": (0, -1),
+}
+
+TEXT_COLOR_CODES = {
+    "black": "0",
+    "dark_blue": "1",
+    "dark_green": "2",
+    "dark_aqua": "3",
+    "dark_red": "4",
+    "dark_purple": "5",
+    "gold": "6",
+    "gray": "7",
+    "dark_gray": "8",
+    "blue": "9",
+    "green": "a",
+    "aqua": "b",
+    "red": "c",
+    "light_purple": "d",
+    "yellow": "e",
+    "white": "f",
+}
+
 def getItems(items):
     itemsList = []
 
@@ -77,19 +116,57 @@ def createDefaultBlockEntity(block, id):
         }
     )
 
+def _format_text_component(component) -> str:
+    """Convert a parsed Java text component (str, list, or dict/TAG_Compound) to Bedrock section-sign text.
+    @param component Java text component value.
+    """
+    if isinstance(component, str):
+        return component
+    if isinstance(component, TAG_String):
+        return component.value
+    if isinstance(component, (list, TAG_List)):
+        return "".join(_format_text_component(item) for item in component)
+    if not isinstance(component, (dict, TAG_Compound)):
+        return str(component)
+
+    def _val(key, default=None):
+        entry = component.get(key, default)
+        return entry.value if hasattr(entry, "value") else entry
+
+    codes = []
+    color = _val("color")
+    if isinstance(color, str) and color in TEXT_COLOR_CODES:
+        codes.append("§" + TEXT_COLOR_CODES[color])
+    if _val("obfuscated"):
+        codes.append("§k")
+    if _val("bold"):
+        codes.append("§l")
+    if _val("italic"):
+        codes.append("§o")
+
+    text = _val("text")
+    if text is None:
+        text = _val("", "")
+    result = "".join(codes) + str(text)
+    extra = component.get("extra")
+    if extra is not None:
+        result += _format_text_component(extra)
+    return result
+
+
 def getCustomName(custom_name):
-    """Reads the plain text of a Java CustomName, stored as JSON text or an NBT text component.
+    """Reads a Java CustomName (JSON text, NBT text component, or plain string) as Bedrock text.
     @param custom_name Java CustomName tag.
     """
-    if isinstance(custom_name, TAG_Compound):
-        return custom_name["text"].value if "text" in custom_name else ""
+    if isinstance(custom_name, (TAG_Compound, TAG_List)):
+        return _format_text_component(custom_name)
     try:
-        text = json.loads(custom_name.value)
+        parsed = json.loads(custom_name.value)
     except json.JSONDecodeError:
         return custom_name.value
-    if isinstance(text, dict):
-        return text.get("text", "")
-    return text if isinstance(text, str) else custom_name.value
+    if isinstance(parsed, (dict, list)):
+        return _format_text_component(parsed)
+    return parsed if isinstance(parsed, str) else custom_name.value
 
 def getVersion(versionString: str) -> int:
     if not isinstance(versionString, str):
@@ -115,12 +192,13 @@ def getDynamicBlockIdentifier(blockobject):
             state = blockobject["states"].value[statename]
             stateslist[statename] = state.value
 
-    elif "Name" in blockobject:
-        # Java palette object
-        baseidentifier = blockobject["Name"].value
-        if "Properties" in blockobject:
-            for statename in blockobject["Properties"].value:
-                state = blockobject["Properties"].value[statename]
+    elif "Name" in blockobject or "id" in blockobject:
+        # Java palette object (legacy Name/Properties or 26.4+ id/properties)
+        baseidentifier = (blockobject["Name"] if "Name" in blockobject else blockobject["id"]).value
+        props = blockobject.get("Properties", blockobject.get("properties"))
+        if props is not None:
+            for statename in props.value:
+                state = props.value[statename]
                 stateslist[statename] = state.value
 
     else:  # Unrecognizable palette object.
@@ -183,18 +261,25 @@ def is_custom_block(block_id: str) -> bool:
     ns, sep, name = block_id.partition(":")
     return bool(sep and ns and name and ns != "minecraft")
 
+def _java_palette_props(blockobject: TAG_Compound) -> dict[str, str]:
+    props = blockobject.get("Properties", blockobject.get("properties"))
+    if props is None:
+        return {}
+    return {k: v.value for k, v in props.items()}
+
+
 def getCustomBlockObject(blockobject: TAG_Compound, structure_version: str = MC_VERSION) -> dict:
     states = {}
-    for name, tag in blockobject.get("Properties", {}).items():
-        val = tag.value
+    for name, val in _java_palette_props(blockobject).items():
         if val in ("true", "false"):
             states[name] = TAG_Byte(int(val == "true"))
         elif re.fullmatch(r"0|-?[1-9]\d*", val) and -2147483648 <= int(val) <= 2147483647:
             states[name] = TAG_Int(int(val))
         else:
             states[name] = TAG_String(val)
+    block_name = (blockobject["Name"] if "Name" in blockobject else blockobject["id"]).value
     return {
-        "name": TAG_String(blockobject["Name"].value),
+        "name": TAG_String(block_name),
         "states": TAG_Compound(states),
         "version": TAG_Int(getVersion(structure_version)),
     }
@@ -251,7 +336,8 @@ def javaToBedrock(
         original_blocks_by_index[index] = block
 
         # Apply waterlogged block operation (waterlogged block is appended to pallete list last)
-        if "Properties" in blockobject and "waterlogged" in blockobject["Properties"] and blockobject["Properties"]["waterlogged"].value == "true":
+        props = blockobject.get("Properties", blockobject.get("properties"))
+        if props is not None and "waterlogged" in props and props["waterlogged"].value == "true":
             newBlocks2[index] = len(palette)
             applyWaterloggedBlock = True
 
@@ -331,36 +417,69 @@ def javaToBedrock(
                         }
                     )
                     continue
-                case "minecraft:chest" | "minecraft:trapped_chest" | "minecraft:barrel":
-                    if newPalette[entry]["name"].value == "minecraft:barrel":
-                        block_position_data[str(index)] = createDefaultBlockEntity(
-                            block, "Barrel"
-                        )
-                    else:
-                        block_position_data[str(index)] = createDefaultBlockEntity(
-                            block, "Chest"
-                        )
+                case block_name if block_name in CHEST_BLOCK_IDS or block_name == "minecraft:barrel":
+                    be_id = "Barrel" if block_name == "minecraft:barrel" else "Chest"
+                    block_position_data[str(index)] = createDefaultBlockEntity(block, be_id)
+                    be_data = block_position_data[str(index)]["block_entity_data"]
+                    be_data.update({
+                        "BlockEntityVersion": TAG_Int(0),
+                        "Findable": TAG_Byte(0),
+                    })
+                    block_nbt = block.get("nbt") or {}
 
-                    block_position_data[str(index)]["block_entity_data"].update(
-                        {"Findable": TAG_Byte(0)}
-                    )
+                    partner_nbt = None
+                    paired = False
+                    pairlead = None
+                    if block_name in CHEST_BLOCK_IDS:
+                        props = _java_palette_props(palette[block["state"].value])
+                        chest_type = props.get("type", "single")
+                        facing = props.get("facing")
+                        if chest_type in ("left", "right") and facing in DOUBLE_CHEST_RIGHT_OFFSET:
+                            dx, dz = DOUBLE_CHEST_RIGHT_OFFSET[facing]
+                            if chest_type == "right":
+                                dx, dz = -dx, -dz
+                            bx, by, bz = block["pos"][0].value, block["pos"][1].value, block["pos"][2].value
+                            px, pz = bx + dx, bz + dz
+                            if 0 <= px < oldsize[0].value and 0 <= pz < oldsize[2].value:
+                                partner_idx = getStructureBlockIndex(oldsize[1].value, oldsize[2].value, px, by, pz)
+                                partner_entry = newBlocks[partner_idx]
+                                partner_block = original_blocks_by_index.get(partner_idx)
+                                if partner_entry != -1 and partner_block is not None and newPalette[partner_entry]["name"].value == block_name:
+                                    partner_props = _java_palette_props(palette[partner_block["state"].value])
+                                    expected_partner_type = "right" if chest_type == "left" else "left"
+                                    if partner_props.get("facing") == facing and partner_props.get("type") == expected_partner_type:
+                                        paired = True
+                                        pairlead = 1 if chest_type == "right" else 0
+                                        partner_nbt = partner_block.get("nbt") or {}
+                                        be_data.update({
+                                            "pairlead": TAG_Byte(pairlead),
+                                            "pairx": TAG_Int(px),
+                                            "pairz": TAG_Int(pz),
+                                        })
+                    if not paired:
+                        be_data["forceunpair"] = TAG_Byte(1)
 
-                    if "LootTable" in block["nbt"]:
-                        block_position_data[str(index)]["block_entity_data"].update(
-                            {
-                                "LootTable": TAG_String(
-                                    f"loot_tables/{block['nbt']['LootTable'].value[10:]}.json"
-                                )
-                            }
-                        )
+                    if paired and pairlead == 1:
+                        custom_name_tag = block_nbt.get("CustomName") or (partner_nbt.get("CustomName") if partner_nbt else None)
+                        if custom_name_tag is not None:
+                            be_data["CustomName"] = TAG_String(getCustomName(custom_name_tag))
+                    elif not paired and "CustomName" in block_nbt:
+                        be_data["CustomName"] = TAG_String(getCustomName(block_nbt["CustomName"]))
+
+                    if "LootTable" in block_nbt:
+                        lt = block_nbt["LootTable"].value
+                        if lt.startswith("minecraft:"):
+                            lt = lt[10:]
+                        if not lt.startswith("loot_tables/"):
+                            lt = f"loot_tables/{lt}"
+                        if not lt.endswith(".json"):
+                            lt = f"{lt}.json"
+                        be_data["LootTable"] = TAG_String(lt)
+                        if "LootTableSeed" in block_nbt:
+                            seed = block_nbt["LootTableSeed"].value
+                            be_data["LootTableSeed"] = TAG_Int(((seed + 0x80000000) & 0xFFFFFFFF) - 0x80000000)
                     else:
-                        block_position_data[str(index)]["block_entity_data"].update(
-                            {
-                                "Items": TAG_List(
-                                    TAG_Compound, getItems(block["nbt"]["Items"])
-                                )
-                            }
-                        )
+                        be_data["Items"] = TAG_List(TAG_Compound, getItems(block_nbt.get("Items", [])))
                     continue
                 case "minecraft:command_block" | "minecraft:repeating_command_block" | "minecraft:chain_command_block":
                     nbt = block["nbt"]
