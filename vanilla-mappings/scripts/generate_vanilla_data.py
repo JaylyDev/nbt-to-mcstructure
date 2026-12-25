@@ -1,13 +1,16 @@
 # Fetches pinned Bedrock/Java block metadata and generates C++ vanilla data files.
 # Supports --check and --update to discover newer upstream preview/snapshot versions.
+from __future__ import annotations
+
 import argparse
 from datetime import date, datetime
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sys
-import urllib.request
+import threading
 
 BEDROCK_PREVIEW_VERSION_URL = "https://raw.githubusercontent.com/Mojang/bedrock-samples/preview/version.json"
 BEDROCK_BLOCKS_URL = "https://raw.githubusercontent.com/Mojang/bedrock-samples/{tag}/metadata/vanilladata_modules/mojang-blocks.json"
@@ -15,21 +18,195 @@ CHUNKER_JAVA_API_URL = "https://api.github.com/repos/HiveGamesOSS/Chunker/conten
 CHUNKER_JAVA_RAW_URL = "https://raw.githubusercontent.com/HiveGamesOSS/Chunker/main/cli/data/java/{version}/{filename}"
 VERSION_RE = re.compile(r"^\d+(?:\.\d+)+$")
 METADATA_KEYS = ("bedrock", "bedrock_tag", "java", "java_definitions")
+DATA_FILENAMES = ("bedrock-blocks.json", "java-blocks.json", "java-definitions.json")
+GENERATED_FILENAMES = ("VanillaData.h", "JavaBlockTypes.h", "JavaBlockTypes.cpp")
+COUNT_KEYS = ("bedrock_count", "known_types_count", "java_count", "distinct_types_count")
+HTTP_TIMEOUT_SECONDS = 30
+HTTP_MAX_RETRIES = 3
+HTTP_MAX_REDIRECTS = 5
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+REDIRECT_STATUS_CODES = {301, 302, 303, 307, 308}
+
+_thread_local = threading.local()
 
 
-def fetch_bytes(url: str) -> bytes:
-    headers = {"User-Agent": "nbt-to-mcstructure"}
-    if url.startswith("https://api.github.com/"):
-        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req) as resp:
-        return resp.read()
+def _get_connection(scheme: str, host: str, port: int, timeout: float) -> http.client.HTTPConnection:
+    import http.client
+
+    conns = getattr(_thread_local, "conns", None)
+    if conns is None:
+        conns = {}
+        _thread_local.conns = conns
+    key = (scheme, host, port)
+    conn = conns.get(key)
+    if conn is None or conn.timeout != timeout:
+        if conn is not None:
+            conn.close()
+        cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+        conn = cls(host, port, timeout=timeout)
+        conns[key] = conn
+    return conn
+
+
+def _drop_connection(scheme: str, host: str, port: int) -> None:
+    conns = getattr(_thread_local, "conns", None)
+    if conns is None:
+        return
+    conn = conns.pop((scheme, host, port), None)
+    if conn is not None:
+        conn.close()
+
+
+def _parse_retry_after(value: str | None, default: float) -> float:
+    if not value:
+        return default
+    try:
+        delay = float(value.strip())
+    except ValueError:
+        return default
+    return max(0.0, delay)
+
+
+def _request_once(url: str, timeout: float) -> tuple[int, str | None, str | None, bytes, str]:
+    import http.client
+    from urllib.parse import urljoin, urlsplit
+
+    current_url = url
+    for redirects in range(HTTP_MAX_REDIRECTS + 1):
+        parsed = urlsplit(current_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(f"Unsupported URL: {current_url}")
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+
+        headers = {
+            "User-Agent": "nbt-to-mcstructure",
+            "Accept-Encoding": "gzip",
+            "Connection": "keep-alive",
+        }
+        if current_url.startswith("https://api.github.com/"):
+            token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+
+        # Retry once on a fresh socket if a reused keep-alive connection was closed by the peer.
+        stale_retried = False
+        while True:
+            conn = _get_connection(parsed.scheme, parsed.hostname, port, timeout)
+            reused = conn.sock is not None
+            try:
+                conn.request("GET", path, headers=headers)
+                resp = conn.getresponse()
+                break
+            except (
+                http.client.RemoteDisconnected,
+                http.client.BadStatusLine,
+                http.client.ResponseNotReady,
+                ConnectionError,
+            ):
+                _drop_connection(parsed.scheme, parsed.hostname, port)
+                if reused and not stale_retried:
+                    stale_retried = True
+                    continue
+                raise
+            except BaseException:
+                _drop_connection(parsed.scheme, parsed.hostname, port)
+                raise
+
+        status = resp.status
+        location = resp.getheader("Location")
+        content_encoding = resp.getheader("Content-Encoding")
+        retry_after = resp.getheader("Retry-After")
+        try:
+            body = resp.read()
+        except BaseException:
+            _drop_connection(parsed.scheme, parsed.hostname, port)
+            raise
+        if resp.will_close:
+            _drop_connection(parsed.scheme, parsed.hostname, port)
+
+        if status in REDIRECT_STATUS_CODES:
+            if not location:
+                raise ValueError(f"Redirect {status} missing Location header for {current_url}")
+            if redirects >= HTTP_MAX_REDIRECTS:
+                raise ValueError(f"Too many redirects fetching {url}")
+            current_url = urljoin(current_url, location)
+            continue
+
+        return status, content_encoding, retry_after, body, current_url
+
+    raise ValueError(f"Too many redirects fetching {url}")
+
+
+def fetch_bytes(
+    url: str,
+    timeout: float = HTTP_TIMEOUT_SECONDS,
+    max_retries: int = HTTP_MAX_RETRIES,
+) -> bytes:
+    import gzip
+    import http.client
+    import time
+    import zlib
+
+    last_error: Exception | None = None
+    for attempt in range(max_retries):
+        backoff = 0.5 * (2 ** attempt)
+        try:
+            status, content_encoding, retry_after, body, final_url = _request_once(url, timeout)
+            if 200 <= status < 300:
+                encodings = (
+                    {part.strip().lower() for part in content_encoding.split(",")}
+                    if content_encoding
+                    else set()
+                )
+                if "gzip" in encodings:
+                    body = gzip.decompress(body)
+                return body
+            if status in RETRYABLE_STATUS_CODES:
+                last_error = RuntimeError(f"HTTP {status} fetching {final_url}")
+                delay = _parse_retry_after(retry_after, backoff)
+            else:
+                raise RuntimeError(f"HTTP {status} fetching {final_url}")
+        except (
+            TimeoutError,
+            OSError,
+            http.client.IncompleteRead,
+            http.client.RemoteDisconnected,
+            http.client.BadStatusLine,
+            http.client.ResponseNotReady,
+            EOFError,
+            gzip.BadGzipFile,
+            zlib.error,
+        ) as exc:
+            last_error = exc
+            delay = backoff
+
+        if attempt + 1 < max_retries:
+            time.sleep(delay)
+
+    assert last_error is not None
+    raise last_error
 
 
 def fetch_json(url: str):
-    return json.loads(fetch_bytes(url).decode("utf-8"))
+    return json.loads(fetch_bytes(url))
+
+
+def atomic_write_bytes(path: Path, data: bytes) -> None:
+    import tempfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp_name, path)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
 
 
 def parse_version(version: str) -> tuple[int, ...]:
@@ -50,14 +227,20 @@ def extract_known_types(java_blocks: dict) -> dict[str, str]:
     }
 
 
-def discover_latest_versions() -> dict[str, str]:
-    bedrock_latest = fetch_json(BEDROCK_PREVIEW_VERSION_URL)["latest"]
+def discover_latest_versions() -> tuple[dict[str, str], dict[str, bytes]]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        bedrock_future = executor.submit(fetch_bytes, BEDROCK_PREVIEW_VERSION_URL)
+        java_api_future = executor.submit(fetch_bytes, CHUNKER_JAVA_API_URL)
+        bedrock_latest = json.loads(bedrock_future.result())["latest"]
+        entries = json.loads(java_api_future.result())
+
     bedrock_version = bedrock_latest["version"]
     bedrock_tag = f"v{bedrock_version}-preview"
     bedrock_date = datetime.strptime(bedrock_latest["date"], "%d-%m-%Y").date()
     bedrock_major = major_version(bedrock_version)
 
-    entries = fetch_json(CHUNKER_JAVA_API_URL)
     java_versions = sorted(
         (entry["name"] for entry in entries if entry["type"] == "dir" and VERSION_RE.match(entry["name"])),
         key=parse_version,
@@ -79,69 +262,158 @@ def discover_latest_versions() -> dict[str, str]:
 
     selected_java = java_versions[selected_idx]
     selected_defs = None
+    prefetched_blocks: dict[str, bytes] = {}
     for ver in java_versions[selected_idx:]:
-        blocks = fetch_json(CHUNKER_JAVA_RAW_URL.format(version=ver, filename="blocks.json"))
+        raw = fetch_bytes(CHUNKER_JAVA_RAW_URL.format(version=ver, filename="blocks.json"))
+        if ver == selected_java:
+            prefetched_blocks[ver] = raw
+        # Skip full JSON parse for snapshots that do not contain block definitions.
+        if b'"definition"' not in raw:
+            continue
+        blocks = json.loads(raw)
         if extract_known_types(blocks):
             selected_defs = ver
+            prefetched_blocks[ver] = raw
             break
 
     if selected_defs is None:
         raise ValueError(f"No Chunker Java blocks.json with definition.type found <= {selected_java}")
 
-    return {
-        "bedrock": bedrock_version,
-        "bedrock_tag": bedrock_tag,
-        "java": selected_java,
-        "java_definitions": selected_defs,
-    }
+    return (
+        {
+            "bedrock": bedrock_version,
+            "bedrock_tag": bedrock_tag,
+            "java": selected_java,
+            "java_definitions": selected_defs,
+        },
+        prefetched_blocks,
+    )
 
 
-def ensure_data_files(versions: dict[str, str], data_dir: Path) -> tuple[dict, dict, dict[str, str]]:
+def ensure_data_files(
+    versions: dict[str, str],
+    data_dir: Path,
+    prefetched_java_blocks: dict[str, bytes] | None = None,
+) -> tuple[dict, dict, dict[str, str]]:
     bedrock_path = data_dir / "bedrock-blocks.json"
     java_path = data_dir / "java-blocks.json"
     defs_path = data_dir / "java-definitions.json"
     stamp_path = data_dir / ".versions-stamp.json"
 
-    if (
-        stamp_path.exists()
-        and bedrock_path.exists()
-        and java_path.exists()
-        and defs_path.exists()
-        and json.loads(stamp_path.read_text(encoding="utf-8")) == versions
-    ):
-        bedrock_data = json.loads(bedrock_path.read_text(encoding="utf-8"))
-        java_data = json.loads(java_path.read_text(encoding="utf-8"))
-        known_types = json.loads(defs_path.read_text(encoding="utf-8"))
-        return bedrock_data, java_data, known_types
+    if stamp_path.exists() and all((data_dir / name).exists() for name in DATA_FILENAMES):
+        try:
+            stamp_matches = json.loads(stamp_path.read_bytes()) == versions
+        except (OSError, json.JSONDecodeError):
+            stamp_matches = False
+        if stamp_matches:
+            bedrock_data = json.loads(bedrock_path.read_bytes())
+            java_data = json.loads(java_path.read_bytes())
+            known_types = json.loads(defs_path.read_bytes())
+            return bedrock_data, java_data, known_types
 
-    data_dir.mkdir(parents=True, exist_ok=True)
+    prefetched = prefetched_java_blocks or {}
+    bedrock_url = BEDROCK_BLOCKS_URL.format(tag=versions["bedrock_tag"])
+    java_url = CHUNKER_JAVA_RAW_URL.format(version=versions["java"], filename="blocks.json")
+    need_separate_defs = versions["java_definitions"] != versions["java"]
+    defs_url = CHUNKER_JAVA_RAW_URL.format(version=versions["java_definitions"], filename="blocks.json")
 
-    bedrock_bytes = fetch_bytes(BEDROCK_BLOCKS_URL.format(tag=versions["bedrock_tag"]))
-    bedrock_path.write_bytes(bedrock_bytes)
-    bedrock_data = json.loads(bedrock_bytes.decode("utf-8"))
+    from concurrent.futures import ThreadPoolExecutor
 
-    java_bytes = fetch_bytes(CHUNKER_JAVA_RAW_URL.format(version=versions["java"], filename="blocks.json"))
-    java_path.write_bytes(java_bytes)
-    java_data = json.loads(java_bytes.decode("utf-8"))
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        bedrock_future = executor.submit(fetch_bytes, bedrock_url)
+        java_future = (
+            None
+            if versions["java"] in prefetched
+            else executor.submit(fetch_bytes, java_url)
+        )
+        defs_future = (
+            executor.submit(fetch_bytes, defs_url)
+            if need_separate_defs and versions["java_definitions"] not in prefetched
+            else None
+        )
+        bedrock_bytes = bedrock_future.result()
+        java_bytes = prefetched[versions["java"]] if java_future is None else java_future.result()
+        if not need_separate_defs:
+            defs_bytes = None
+        elif defs_future is None:
+            defs_bytes = prefetched[versions["java_definitions"]]
+        else:
+            defs_bytes = defs_future.result()
 
-    if versions["java_definitions"] == versions["java"]:
+    # Validate all downloaded JSON payloads before writing any files to disk.
+    bedrock_data = json.loads(bedrock_bytes)
+    java_data = json.loads(java_bytes)
+    if defs_bytes is None:
         known_types = extract_known_types(java_data)
     else:
-        defs_blocks = fetch_json(
-            CHUNKER_JAVA_RAW_URL.format(version=versions["java_definitions"], filename="blocks.json")
-        )
-        known_types = extract_known_types(defs_blocks)
+        known_types = extract_known_types(json.loads(defs_bytes))
 
-    defs_path.write_text(json.dumps(known_types, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-    stamp_path.write_text(json.dumps(versions, indent=2) + "\n", encoding="utf-8", newline="\n")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    atomic_write_bytes(bedrock_path, bedrock_bytes)
+    atomic_write_bytes(java_path, java_bytes)
+    atomic_write_bytes(defs_path, (json.dumps(known_types, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    atomic_write_bytes(stamp_path, (json.dumps(versions, indent=2) + "\n").encode("utf-8"))
     return bedrock_data, java_data, known_types
 
 
+def input_file_stats(data_dir: Path) -> dict[str, dict[str, int]]:
+    stats: dict[str, dict[str, int]] = {}
+    for name in DATA_FILENAMES:
+        st = (data_dir / name).stat()
+        stats[name] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    return stats
+
+
+def try_warm_cache(
+    versions: dict[str, str],
+    data_dir: Path,
+    out_dir: Path,
+    script_sha256: str,
+) -> dict[str, int] | None:
+    stamp_path = data_dir / ".versions-stamp.json"
+    cache_meta_path = data_dir / ".cache-meta.json"
+    if not (
+        stamp_path.exists()
+        and cache_meta_path.exists()
+        and all((data_dir / name).exists() for name in DATA_FILENAMES)
+        and all((out_dir / name).exists() for name in GENERATED_FILENAMES)
+    ):
+        return None
+    try:
+        if json.loads(stamp_path.read_bytes()) != versions:
+            return None
+        meta = json.loads(cache_meta_path.read_bytes())
+    except (OSError, json.JSONDecodeError):
+        return None
+    if (
+        meta.get("versions") != versions
+        or meta.get("script_sha256") != script_sha256
+        or meta.get("inputs") != input_file_stats(data_dir)
+    ):
+        return None
+    counts = meta.get("counts")
+    if not isinstance(counts, dict) or not all(isinstance(counts.get(k), int) for k in COUNT_KEYS):
+        return None
+    return counts
+
+
+def print_summary(versions: dict[str, str], counts: dict[str, int]) -> None:
+    print(f"Generated VanillaData.h ({counts['bedrock_count']} Bedrock {versions['bedrock']} blocks)")
+    print(
+        f"Generated JavaBlockTypes.h and JavaBlockTypes.cpp "
+        f"({counts['known_types_count']} known {versions['java_definitions']} types)"
+    )
+    print(
+        f"Verified all {counts['java_count']} Java {versions['java']} blocks resolve to exact types "
+        f"({counts['distinct_types_count']} distinct types)"
+    )
+
+
 def write_if_changed(path: Path, content: str) -> bool:
-    if path.exists() and path.read_text(encoding="utf-8") == content:
+    encoded = content.encode("utf-8")
+    if path.exists() and path.stat().st_size == len(encoded) and path.read_bytes() == encoded:
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8", newline="\n")
+    atomic_write_bytes(path, encoded)
     return True
 
 
@@ -150,7 +422,7 @@ def update_versions_json(path: Path, versions: dict[str, str]) -> None:
     data["blocksJ2B"] = versions["bedrock"]
     for key in METADATA_KEYS:
         data[key] = versions[key]
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8", newline="\n")
+    atomic_write_bytes(path, json.dumps(data, indent=2).encode("utf-8"))
 
 
 def cpp_escape(value: str) -> str:
@@ -383,7 +655,7 @@ def main() -> None:
     if args.check:
         raw = json.loads(versions_file.read_text(encoding="utf-8")) if versions_file.exists() else {}
         current = {key: raw[key] for key in METADATA_KEYS if key in raw}
-        latest = discover_latest_versions()
+        latest, _ = discover_latest_versions()
         print(f"Current: {json.dumps(current)}")
         print(f"Latest:  {json.dumps(latest)}")
         if current == latest:
@@ -392,8 +664,9 @@ def main() -> None:
         print("Update available.")
         sys.exit(1)
 
+    prefetched_java_blocks: dict[str, bytes] | None = None
     if args.update:
-        versions = discover_latest_versions()
+        versions, prefetched_java_blocks = discover_latest_versions()
         update_versions_json(versions_file, versions)
         print(f"Updated {versions_file}: {json.dumps(versions)}")
         if regolith_versions_file is not None:
@@ -411,20 +684,26 @@ def main() -> None:
             if all(key in stamp for key in METADATA_KEYS):
                 versions = {key: stamp[key] for key in METADATA_KEYS}
             else:
-                versions = discover_latest_versions()
+                versions, prefetched_java_blocks = discover_latest_versions()
                 print(
                     f"Legacy {versions_file.name} missing metadata keys; "
                     f"resolved versions: {json.dumps(versions)}"
                 )
 
-    bedrock_data, java_data, known_types = ensure_data_files(versions, args.data_dir)
+    out_dir = args.generated_dir / "Data"
+    script_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    cached_counts = try_warm_cache(versions, args.data_dir, out_dir, script_sha256)
+    if cached_counts is not None:
+        print_summary(versions, cached_counts)
+        return
+
+    bedrock_data, java_data, known_types = ensure_data_files(versions, args.data_dir, prefetched_java_blocks)
 
     resolved_java = {
         block_id: resolve_java_block_type_py(block_id, block, known_types)
         for block_id, block in java_data.items()
     }
 
-    out_dir = args.generated_dir / "Data"
     bedrock_count = generate_vanilla_data_h(bedrock_data, out_dir / "VanillaData.h")
     generate_java_block_types(
         known_types,
@@ -433,15 +712,23 @@ def main() -> None:
         out_dir / "JavaBlockTypes.cpp",
     )
 
-    print(f"Generated VanillaData.h ({bedrock_count} Bedrock {versions['bedrock']} blocks)")
-    print(
-        f"Generated JavaBlockTypes.h and JavaBlockTypes.cpp "
-        f"({len(known_types)} known {versions['java_definitions']} types)"
+    counts = {
+        "bedrock_count": bedrock_count,
+        "known_types_count": len(known_types),
+        "java_count": len(resolved_java),
+        "distinct_types_count": len(set(resolved_java.values())),
+    }
+    cache_meta = {
+        "versions": versions,
+        "script_sha256": script_sha256,
+        "inputs": input_file_stats(args.data_dir),
+        "counts": counts,
+    }
+    atomic_write_bytes(
+        args.data_dir / ".cache-meta.json",
+        (json.dumps(cache_meta, indent=2) + "\n").encode("utf-8"),
     )
-    print(
-        f"Verified all {len(resolved_java)} Java {versions['java']} blocks resolve to exact types "
-        f"({len(set(resolved_java.values()))} distinct types)"
-    )
+    print_summary(versions, counts)
 
 
 if __name__ == "__main__":
