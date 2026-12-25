@@ -5,6 +5,15 @@ add_library(vanilla-mappings-lib STATIC
     "${VANILLA_GENERATED_DIR}/Data/JavaBlockTypes.cpp"
     ${CONVERTER_SOURCES}
 )
+set_target_properties(vanilla-mappings-lib PROPERTIES
+    UNITY_BUILD ON
+    UNITY_BUILD_BATCH_SIZE 16
+)
+set_source_files_properties(
+    Data/MinecraftBlocks.cpp
+    "${VANILLA_GENERATED_DIR}/Data/JavaBlockTypes.cpp"
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE
+)
 target_precompile_headers(vanilla-mappings-lib PRIVATE
     "${VANILLA_GENERATED_DIR}/Data/VanillaData.h"
 )
