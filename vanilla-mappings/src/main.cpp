@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -6,6 +7,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -241,7 +243,7 @@ struct BlockJ2BEntry {
     std::string bedrockVal;
 };
 
-nlohmann::ordered_json createBlocksJ2B(
+std::vector<BlockJ2BEntry> createBlocksJ2B(
     const std::map<std::string, JavaBlock>& javaBlocks,
     const MojangBlocks& bedrockBlocks,
     const ConverterMap& blockTypeConverters
@@ -252,7 +254,13 @@ nlohmann::ordered_json createBlocksJ2B(
         bedrockItemNames.insert(item.name);
     }
 
+    std::size_t totalStates = 0;
+    for (const auto& [blockId, block] : javaBlocks) {
+        totalStates += block.states.size();
+    }
+
     std::vector<BlockJ2BEntry> entries;
+    entries.reserve(totalStates);
     for (const auto& [blockId, block] : javaBlocks) {
         const std::string blockType = resolveJavaBlockType(blockId, block);
         const auto convIt = blockTypeConverters.find(blockType);
@@ -285,11 +293,92 @@ nlohmann::ordered_json createBlocksJ2B(
         return a.javaKey < b.javaKey;
     });
 
-    nlohmann::ordered_json blocksJ2B = nlohmann::ordered_json::object();
-    for (const auto& entry : entries) {
-        blocksJ2B[entry.javaKey] = entry.bedrockVal;
+    return entries;
+}
+
+void appendJsonEscaped(std::string& out, std::string_view value) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    const std::size_t startSize = out.size();
+    std::size_t runStart = 0;
+
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const unsigned char ch = static_cast<unsigned char>(value[i]);
+        if (ch >= 0x20 && ch <= 0x7F && ch != '"' && ch != '\\') {
+            continue;
+        }
+        if (i > runStart) {
+            out.append(value.data() + runStart, i - runStart);
+        }
+        if (ch >= 0x80) {
+            // Fall back to nlohmann::json for UTF-8 validation and escaping.
+            out.resize(startSize);
+            const std::string dumped = nlohmann::json(value).dump();
+            out.append(dumped.data() + 1, dumped.size() - 2);
+            return;
+        }
+        switch (ch) {
+            case '"': out.append("\\\"", 2); break;
+            case '\\': out.append("\\\\", 2); break;
+            case '\b': out.append("\\b", 2); break;
+            case '\f': out.append("\\f", 2); break;
+            case '\n': out.append("\\n", 2); break;
+            case '\r': out.append("\\r", 2); break;
+            case '\t': out.append("\\t", 2); break;
+            default: {
+                const char buf[6] = {'\\', 'u', '0', '0', kHex[(ch >> 4) & 0x0F], kHex[ch & 0x0F]};
+                out.append(buf, 6);
+                break;
+            }
+        }
+        runStart = i + 1;
     }
-    return blocksJ2B;
+
+    if (runStart < value.size()) {
+        out.append(value.data() + runStart, value.size() - runStart);
+    }
+}
+
+std::string serializeBlocksJ2B(
+    const std::vector<BlockJ2BEntry>& entries,
+    const std::vector<std::size_t>& uniqueIndices
+) {
+    if (uniqueIndices.empty()) {
+        return "{}";
+    }
+
+#ifdef _WIN32
+    constexpr std::string_view kNewline = "\r\n";
+#else
+    constexpr std::string_view kNewline = "\n";
+#endif
+
+    std::size_t estimatedSize = 1 + kNewline.size() + 1;
+    const std::size_t perEntryOverhead = 9 + kNewline.size();
+    for (const std::size_t idx : uniqueIndices) {
+        const auto& entry = entries[idx];
+        estimatedSize += entry.javaKey.size() + entry.bedrockVal.size() + perEntryOverhead;
+    }
+
+    std::string out;
+    out.reserve(estimatedSize);
+    out.push_back('{');
+    out.append(kNewline);
+
+    for (std::size_t i = 0; i < uniqueIndices.size(); ++i) {
+        const auto& entry = entries[uniqueIndices[i]];
+        out.append("  \"", 3);
+        appendJsonEscaped(out, entry.javaKey);
+        out.append("\": \"", 4);
+        appendJsonEscaped(out, entry.bedrockVal);
+        out.push_back('"');
+        if (i + 1 < uniqueIndices.size()) {
+            out.push_back(',');
+        }
+        out.append(kNewline);
+    }
+
+    out.push_back('}');
+    return out;
 }
 
 void assertBlockTypeConverters(const ConverterMap& converters, const std::map<std::string, JavaBlock>& javaBlocks) {
@@ -641,6 +730,17 @@ nlohmann::ordered_json readOrderedJsonFile(const std::filesystem::path& path) {
     return nlohmann::ordered_json::parse(in);
 }
 
+void writeStringFile(const std::filesystem::path& path, const std::string& content) {
+    std::ofstream out(path, std::ios::binary);
+    if (!out.is_open()) {
+        throw std::runtime_error("Failed to open output JSON file: " + path.string());
+    }
+    out.write(content.data(), static_cast<std::streamsize>(content.size()));
+    if (!out.good()) {
+        throw std::runtime_error("Failed to write output JSON file: " + path.string());
+    }
+}
+
 void writeJsonFile(const std::filesystem::path& path, const nlohmann::ordered_json& content) {
     std::ofstream out(path);
     if (!out.is_open()) {
@@ -673,7 +773,23 @@ int main(int argc, char* argv[]) {
     assertBlockTypeConverters(blockTypeConverters, data.javaBlocks);
 
     const auto javaProps = getJavaBlockProperties(data.javaBlocks);
-    const nlohmann::ordered_json blocksJ2B = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
+    const std::vector<BlockJ2BEntry> entries = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
+
+    // Match nlohmann::ordered_map::operator[]: first insertion position wins, last value wins.
+    std::vector<std::size_t> uniqueIndices;
+    uniqueIndices.reserve(entries.size());
+    std::unordered_map<std::string_view, std::size_t> keyToOutputPos;
+    keyToOutputPos.reserve(entries.size());
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const auto [it, inserted] = keyToOutputPos.emplace(entries[i].javaKey, uniqueIndices.size());
+        if (inserted) {
+            uniqueIndices.push_back(i);
+        } else {
+            uniqueIndices[it->second] = i;
+        }
+    }
+
+    const std::string blocksJ2BJson = serializeBlocksJ2B(entries, uniqueIndices);
 
 #ifdef VANILLA_MAPPINGS_DIR
     const std::filesystem::path mappingsRoot(VANILLA_MAPPINGS_DIR);
@@ -681,8 +797,8 @@ int main(int argc, char* argv[]) {
     const std::filesystem::path mappingsRoot = dataDir.parent_path();
 #endif
     const std::filesystem::path repoRoot = mappingsRoot.parent_path();
-    writeJsonFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2B);
-    writeJsonFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2B);
+    writeStringFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2BJson);
+    writeStringFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2BJson);
 
     const std::filesystem::path stampPath = dataDir / ".versions-stamp.json";
     const std::filesystem::path cliVersionsPath = repoRoot / "cli" / "data" / "versions.json";
@@ -697,6 +813,6 @@ int main(int argc, char* argv[]) {
     std::cout << "Java blocks: " << data.javaBlocks.size()
               << ", Java properties: " << javaProps.size()
               << ", Bedrock blocks: " << data.bedrockBlocks.data_items.size()
-              << ", Generated blocksJ2B entries: " << blocksJ2B.size() << "\n";
+              << ", Generated blocksJ2B entries: " << uniqueIndices.size() << "\n";
     return 0;
 }
