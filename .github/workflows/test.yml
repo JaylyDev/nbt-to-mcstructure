@@ -36,21 +36,10 @@ jobs:
         regolith-version: ['1.7.0', '1.8.0', '1.9.0']
     steps:
       - uses: actions/checkout@v7
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: vx.x.x
-      - uses: iffy/install-nim@v4
-        with:
-          version: stable
       - name: list versions
         shell: bash
         run: |
           python --version
-          node -v
-          nim -v
-          java -version
-          deno --version
-          dotnet --list-sdks
       - name: Install Regolith
         shell: bash
         run: |
