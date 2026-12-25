@@ -10,6 +10,7 @@ jobs:
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: vanilla-mappings
@@ -40,10 +41,34 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Cache nlohmann/json
+        id: cache-nlohmann-json
+        uses: actions/cache@v4
+        with:
+          path: vanilla-mappings/out/build/release/_deps/nlohmann_json-src
+          key: ${{ runner.os }}-nlohmann-json-${{ hashFiles('vanilla-mappings/CMakeLists.txt') }}
+
+      - name: Cache vanilla data
+        uses: actions/cache@v4
+        with:
+          path: vanilla-mappings/out/build/release/data
+          key: ${{ runner.os }}-vanilla-data-${{ hashFiles('cli/data/versions.json') }}
+
       - name: Configure
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cmake --preset release
+          NLOHMANN_JSON_CACHE_HIT: ${{ steps.cache-nlohmann-json.outputs.cache-hit }}
+        run: |
+          if [ "$NLOHMANN_JSON_CACHE_HIT" = "true" ]; then
+            src_dir="$PWD/out/build/release/_deps/nlohmann_json-src"
+            if command -v cygpath >/dev/null 2>&1; then
+              src_dir="$(cygpath -m "$src_dir")"
+            fi
+            cmake --preset release "-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=$src_dir"
+          else
+            cmake --preset release
+          fi
 
       - name: Build
         run: cmake --build --preset release
