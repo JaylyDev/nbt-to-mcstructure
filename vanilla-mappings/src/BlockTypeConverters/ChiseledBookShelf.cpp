@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/ChiseledBookShelf.h"
 
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 
@@ -21,17 +22,7 @@ JavaChiseledBookShelfProperties JavaChiseledBookShelfProperties::fromMap(const J
 
 BedrockBlock ChiseledBookShelfTypeConverter::convertTyped(const std::string& id, const JavaChiseledBookShelfProperties& properties) const {
     BedrockChiseledBookShelfProperties state;
-    state.direction = 0;
-
-    if (properties.facing == "north") {
-        state.direction = 2;
-    } else if (properties.facing == "south") {
-        state.direction = 0;
-    } else if (properties.facing == "west") {
-        state.direction = 1;
-    } else if (properties.facing == "east") {
-        state.direction = 3;
-    }
+    state.direction = southWestNorthEastDirection(properties.facing);
 
     // 1, 2, 4, 8, 16, 32
     int booksStored = 0;

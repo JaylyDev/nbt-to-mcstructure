@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Ladder.h"
 
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 
 using BedrockLadderProperties = LadderStates;
@@ -13,15 +14,7 @@ JavaLadderProperties JavaLadderProperties::fromMap(const JavaPropertiesMap& prop
 
 BedrockBlock LadderTypeConverter::convertTyped(const std::string& id, const JavaLadderProperties& properties) const {
     BedrockLadderProperties state{};
-    if (properties.facing == "north") {
-        state.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        state.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        state.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        state.facing_direction = 5;
-    }
+    state.facing_direction = horizontalFacingDirection(properties.facing);
     return toBedrockBlock(id, state);
 }
 

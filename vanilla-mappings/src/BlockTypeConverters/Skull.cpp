@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Skull.h"
 
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 
 using BedrockSkullProperties = SkeletonSkullStates;
@@ -24,17 +25,7 @@ BedrockBlock SkullTypeConverter::convert(const std::string& id, const JavaProper
 
 BedrockBlock WallSkullTypeConverter::convertTyped(const std::string& id, const JavaWallSkullProperties& properties) const {
     BedrockSkullProperties states{};
-    states.facing_direction = 0;
-
-    if (properties.facing == "north") {
-        states.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        states.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        states.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        states.facing_direction = 5;
-    }
+    states.facing_direction = horizontalFacingDirection(properties.facing);
 
     std::string bedrockId = id;
     if (auto pos = bedrockId.find("_wall"); pos != std::string::npos) {

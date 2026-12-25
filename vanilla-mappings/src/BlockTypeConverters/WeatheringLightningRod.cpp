@@ -1,4 +1,5 @@
 #include "BlockTypeConverters/WeatheringLightningRod.h"
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 
@@ -16,22 +17,8 @@ JavaWeatheringLightningRodProperties JavaWeatheringLightningRodProperties::fromM
 
 BedrockBlock WeatheringLightningRodTypeConverter::convertTyped(const std::string& id, const JavaWeatheringLightningRodProperties& properties) const {
     BedrockWeatheringLightningRodProperties states{};
-    states.facing_direction = 0;
     states.powered_bit = properties.powered == "true";
-
-    if (properties.facing == "down") {
-        states.facing_direction = 0;
-    } else if (properties.facing == "up") {
-        states.facing_direction = 1;
-    } else if (properties.facing == "north") {
-        states.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        states.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        states.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        states.facing_direction = 5;
-    }
+    states.facing_direction = facingDirection(properties.facing);
 
     return toBedrockBlock(id, states);
 }

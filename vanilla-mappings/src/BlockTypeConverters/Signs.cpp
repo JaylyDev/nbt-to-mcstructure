@@ -1,6 +1,7 @@
 #include "BlockTypeConverters/Signs.h"
 
 #include <unordered_map>
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 
@@ -108,17 +109,7 @@ BedrockBlock WallHangingSignTypeConverter::convert(const std::string& id, const 
 
 BedrockBlock WallSignTypeConverter::convertTyped(const std::string& id, const JavaWallSignProperties& properties) const {
     BedrockWallSignProperties states{};
-    states.facing_direction = 0;
-
-    if (properties.facing == "north") {
-        states.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        states.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        states.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        states.facing_direction = 5;
-    }
+    states.facing_direction = horizontalFacingDirection(properties.facing);
 
     const auto& map = getWallSignsMap();
     const auto it = map.find(id);

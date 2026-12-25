@@ -1,4 +1,5 @@
 #include "BlockTypeConverters/WallBanner.h"
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -13,16 +14,7 @@ JavaWallBannerProperties JavaWallBannerProperties::fromMap(const JavaPropertiesM
 
 BedrockBlock WallBannerTypeConverter::convertTyped(const std::string& /*id*/, const JavaWallBannerProperties& properties) const {
     BedrockWallBannerProperties state{};
-    state.facing_direction = 0;
-    if (properties.facing == "north") {
-        state.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        state.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        state.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        state.facing_direction = 5;
-    }
+    state.facing_direction = horizontalFacingDirection(properties.facing);
     return toBedrockBlock("minecraft:wall_banner", state);
 }
 

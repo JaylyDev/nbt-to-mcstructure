@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Bed.h"
 
+#include "BlockTypeConverters/StateMapping.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -16,19 +17,9 @@ JavaBedProperties JavaBedProperties::fromMap(const JavaPropertiesMap& props) {
 
 BedrockBlock BedTypeConverter::convertTyped(const std::string& /*id*/, const JavaBedProperties& properties) const {
     BedrockBedProperties states;
-    states.direction = 0;
     states.head_piece_bit = false;
     states.occupied_bit = false;
-
-    if (properties.facing == "north") {
-        states.direction = 2;
-    } else if (properties.facing == "south") {
-        states.direction = 0;
-    } else if (properties.facing == "east") {
-        states.direction = 3;
-    } else if (properties.facing == "west") {
-        states.direction = 1;
-    }
+    states.direction = southWestNorthEastDirection(properties.facing);
 
     if (properties.part == "head") {
         states.head_piece_bit = true;
