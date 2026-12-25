@@ -33,7 +33,19 @@ std::string readFileBytes(const std::filesystem::path& path) {
     return buf;
 }
 
-class SkipMixin {
+class BaseSaxHandler : public nlohmann::json_sax<nlohmann::json> {
+public:
+    bool null() override { return skipping ? skipScalar() : false; }
+    bool boolean(bool) override { return skipping ? skipScalar() : false; }
+    bool number_integer(number_integer_t) override { return skipping ? skipScalar() : false; }
+    bool number_unsigned(number_unsigned_t) override { return skipping ? skipScalar() : false; }
+    bool number_float(number_float_t, const string_t&) override { return skipping ? skipScalar() : false; }
+    bool binary(binary_t&) override { return skipping ? skipScalar() : false; }
+
+    bool parse_error(std::size_t, const std::string&, const nlohmann::json::exception& ex) override {
+        throw std::runtime_error(ex.what());
+    }
+
 protected:
     bool skipping = false;
     std::size_t skipDepth = 0;
@@ -59,35 +71,22 @@ protected:
         if (skipDepth == 0) {
             return false;
         }
-        --skipDepth;
-        if (skipDepth == 0) {
+        if (--skipDepth == 0) {
             skipping = false;
         }
         return true;
     }
 };
 
-// Runtime-unused fields (default, block_set_type, color) are skipped.
-class JavaBlocksSaxHandler final : public nlohmann::json_sax<nlohmann::json>, private SkipMixin {
+// Runtime-unused fields (default, block_set_type, color) are skipped and stay default-initialized.
+class JavaBlocksSaxHandler final : public BaseSaxHandler {
 public:
     explicit JavaBlocksSaxHandler(std::map<std::string, JavaBlock>& out) : target(out) {}
 
-    bool isComplete() const {
-        return state == State::Done;
-    }
-
-    bool null() override {
-        return skipping ? skipScalar() : false;
-    }
-
-    bool boolean(bool) override {
-        return skipping ? skipScalar() : false;
-    }
+    bool isComplete() const { return state == State::Done; }
 
     bool number_integer(number_integer_t val) override {
-        if (skipping) {
-            return skipScalar();
-        }
+        if (skipping) return skipScalar();
         if (state != State::StateId ||
             val < std::numeric_limits<int>::min() ||
             val > std::numeric_limits<int>::max()) {
@@ -99,9 +98,7 @@ public:
     }
 
     bool number_unsigned(number_unsigned_t val) override {
-        if (skipping) {
-            return skipScalar();
-        }
+        if (skipping) return skipScalar();
         if (state != State::StateId ||
             val > static_cast<number_unsigned_t>(std::numeric_limits<int>::max())) {
             return false;
@@ -111,14 +108,8 @@ public:
         return true;
     }
 
-    bool number_float(number_float_t, const string_t&) override {
-        return skipping ? skipScalar() : false;
-    }
-
     bool string(string_t& val) override {
-        if (skipping) {
-            return skipScalar();
-        }
+        if (skipping) return skipScalar();
         switch (state) {
             case State::DefType:
                 currentDef.type = std::move(val);
@@ -137,14 +128,8 @@ public:
         }
     }
 
-    bool binary(binary_t&) override {
-        return skipping ? skipScalar() : false;
-    }
-
     bool start_object(std::size_t) override {
-        if (skipping) {
-            return skipContainerStart();
-        }
+        if (skipping) return skipContainerStart();
         switch (state) {
             case State::Root:
                 state = State::Top;
@@ -159,6 +144,7 @@ public:
                 state = State::Def;
                 return true;
             case State::BlockPropsWait:
+                currentBlock.properties.clear();
                 state = State::BlockProps;
                 return true;
             case State::States:
@@ -166,6 +152,7 @@ public:
                 state = State::StateObj;
                 return true;
             case State::StatePropsWait:
+                currentState.properties.clear();
                 state = State::StateProps;
                 return true;
             default:
@@ -174,9 +161,7 @@ public:
     }
 
     bool end_object() override {
-        if (skipping) {
-            return skipContainerEnd();
-        }
+        if (skipping) return skipContainerEnd();
         switch (state) {
             case State::Top:
                 state = State::Done;
@@ -186,9 +171,7 @@ public:
                 state = State::Top;
                 return true;
             case State::Def:
-                if (!hasDefType) {
-                    return false;
-                }
+                if (!hasDefType) return false;
                 currentBlock.definition = std::move(currentDef);
                 state = State::Block;
                 return true;
@@ -208,9 +191,7 @@ public:
     }
 
     bool start_array(std::size_t) override {
-        if (skipping) {
-            return skipContainerStart();
-        }
+        if (skipping) return skipContainerStart();
         switch (state) {
             case State::BlockPropValuesWait:
                 currentPropValues.clear();
@@ -226,9 +207,7 @@ public:
     }
 
     bool end_array() override {
-        if (skipping) {
-            return skipContainerEnd();
-        }
+        if (skipping) return skipContainerEnd();
         switch (state) {
             case State::BlockPropValues:
                 currentBlock.properties.insert_or_assign(std::move(currentPropKey), std::move(currentPropValues));
@@ -243,44 +222,30 @@ public:
     }
 
     bool key(string_t& val) override {
-        if (skipping) {
-            return skipDepth > 0;
-        }
+        if (skipping) return skipDepth > 0;
         switch (state) {
             case State::Top:
                 currentBlockId = std::move(val);
                 state = State::BlockWait;
                 return true;
             case State::Block:
-                if (val == "definition") {
-                    state = State::DefWait;
-                } else if (val == "properties") {
-                    state = State::BlockPropsWait;
-                } else if (val == "states") {
-                    state = State::StatesWait;
-                } else {
-                    startSkip();
-                }
+                if (val == "definition") state = State::DefWait;
+                else if (val == "properties") state = State::BlockPropsWait;
+                else if (val == "states") state = State::StatesWait;
+                else startSkip();
                 return true;
             case State::Def:
-                if (val == "type") {
-                    state = State::DefType;
-                } else {
-                    startSkip();
-                }
+                if (val == "type") state = State::DefType;
+                else startSkip();
                 return true;
             case State::BlockProps:
                 currentPropKey = std::move(val);
                 state = State::BlockPropValuesWait;
                 return true;
             case State::StateObj:
-                if (val == "id") {
-                    state = State::StateId;
-                } else if (val == "properties") {
-                    state = State::StatePropsWait;
-                } else {
-                    startSkip();
-                }
+                if (val == "id") state = State::StateId;
+                else if (val == "properties") state = State::StatePropsWait;
+                else startSkip();
                 return true;
             case State::StateProps:
                 currentStatePropKey = std::move(val);
@@ -291,31 +256,11 @@ public:
         }
     }
 
-    bool parse_error(std::size_t, const std::string&, const nlohmann::json::exception& ex) override {
-        throw std::runtime_error(ex.what());
-    }
-
 private:
     enum class State {
-        Root,
-        Top,
-        BlockWait,
-        Block,
-        DefWait,
-        Def,
-        DefType,
-        BlockPropsWait,
-        BlockProps,
-        BlockPropValuesWait,
-        BlockPropValues,
-        StatesWait,
-        States,
-        StateObj,
-        StateId,
-        StatePropsWait,
-        StateProps,
-        StatePropValue,
-        Done,
+        Root, Top, BlockWait, Block, DefWait, Def, DefType,
+        BlockPropsWait, BlockProps, BlockPropValuesWait, BlockPropValues,
+        StatesWait, States, StateObj, StateId, StatePropsWait, StateProps, StatePropValue, Done,
     };
 
     std::map<std::string, JavaBlock>& target;
@@ -330,65 +275,35 @@ private:
     std::string currentStatePropKey;
 };
 
-// Runtime-unused fields (block_properties, raw_id, serialization_id, module_type, name, vanilla_data_type) are skipped.
-class BedrockBlocksSaxHandler final : public nlohmann::json_sax<nlohmann::json>, private SkipMixin {
+// Runtime-unused fields (block_properties, raw_id, serialization_id, module_type, name, vanilla_data_type)
+// are skipped and stay default-initialized.
+class BedrockBlocksSaxHandler final : public BaseSaxHandler {
 public:
     explicit BedrockBlocksSaxHandler(MojangBlocks& out) : target(out) {
         target.data_items.reserve(1600);
     }
 
-    bool isComplete() const {
-        return state == State::Done && hasDataItems;
-    }
-
-    bool null() override {
-        return skipping ? skipScalar() : false;
-    }
-
-    bool boolean(bool) override {
-        return skipping ? skipScalar() : false;
-    }
-
-    bool number_integer(number_integer_t) override {
-        return skipping ? skipScalar() : false;
-    }
-
-    bool number_unsigned(number_unsigned_t) override {
-        return skipping ? skipScalar() : false;
-    }
-
-    bool number_float(number_float_t, const string_t&) override {
-        return skipping ? skipScalar() : false;
-    }
+    bool isComplete() const { return state == State::Done && hasDataItems; }
 
     bool string(string_t& val) override {
-        if (skipping) {
-            return skipScalar();
+        if (skipping) return skipScalar();
+        if (state == State::ItemName) {
+            currentItem.name = std::move(val);
+            hasItemName = true;
+            state = State::Item;
+            return true;
         }
-        switch (state) {
-            case State::ItemName:
-                currentItem.name = std::move(val);
-                hasItemName = true;
-                state = State::Item;
-                return true;
-            case State::ItemPropName:
-                currentProp.name = std::move(val);
-                hasPropName = true;
-                state = State::ItemProp;
-                return true;
-            default:
-                return false;
+        if (state == State::ItemPropName) {
+            currentProp.name = std::move(val);
+            hasPropName = true;
+            state = State::ItemProp;
+            return true;
         }
-    }
-
-    bool binary(binary_t&) override {
-        return skipping ? skipScalar() : false;
+        return false;
     }
 
     bool start_object(std::size_t) override {
-        if (skipping) {
-            return skipContainerStart();
-        }
+        if (skipping) return skipContainerStart();
         switch (state) {
             case State::Root:
                 state = State::Top;
@@ -409,27 +324,19 @@ public:
     }
 
     bool end_object() override {
-        if (skipping) {
-            return skipContainerEnd();
-        }
+        if (skipping) return skipContainerEnd();
         switch (state) {
             case State::Top:
-                if (!hasDataItems) {
-                    return false;
-                }
+                if (!hasDataItems) return false;
                 state = State::Done;
                 return true;
             case State::Item:
-                if (!hasItemName) {
-                    return false;
-                }
+                if (!hasItemName) return false;
                 target.data_items.push_back(std::move(currentItem));
                 state = State::DataItems;
                 return true;
             case State::ItemProp:
-                if (!hasPropName) {
-                    return false;
-                }
+                if (!hasPropName) return false;
                 currentItem.properties.push_back(std::move(currentProp));
                 state = State::ItemProps;
                 return true;
@@ -439,90 +346,59 @@ public:
     }
 
     bool start_array(std::size_t) override {
-        if (skipping) {
-            return skipContainerStart();
+        if (skipping) return skipContainerStart();
+        if (state == State::DataItemsWait) {
+            target.data_items.clear();
+            hasDataItems = true;
+            state = State::DataItems;
+            return true;
         }
-        switch (state) {
-            case State::DataItemsWait:
-                target.data_items.clear();
-                hasDataItems = true;
-                state = State::DataItems;
-                return true;
-            case State::ItemPropsWait:
-                currentItem.properties.clear();
-                state = State::ItemProps;
-                return true;
-            default:
-                return false;
+        if (state == State::ItemPropsWait) {
+            currentItem.properties.clear();
+            state = State::ItemProps;
+            return true;
         }
+        return false;
     }
 
     bool end_array() override {
-        if (skipping) {
-            return skipContainerEnd();
+        if (skipping) return skipContainerEnd();
+        if (state == State::DataItems) {
+            state = State::Top;
+            return true;
         }
-        switch (state) {
-            case State::DataItems:
-                state = State::Top;
-                return true;
-            case State::ItemProps:
-                state = State::Item;
-                return true;
-            default:
-                return false;
+        if (state == State::ItemProps) {
+            state = State::Item;
+            return true;
         }
+        return false;
     }
 
     bool key(string_t& val) override {
-        if (skipping) {
-            return skipDepth > 0;
-        }
+        if (skipping) return skipDepth > 0;
         switch (state) {
             case State::Top:
-                if (val == "data_items") {
-                    state = State::DataItemsWait;
-                } else {
-                    startSkip();
-                }
+                if (val == "data_items") state = State::DataItemsWait;
+                else startSkip();
                 return true;
             case State::Item:
-                if (val == "name") {
-                    state = State::ItemName;
-                } else if (val == "properties") {
-                    state = State::ItemPropsWait;
-                } else {
-                    startSkip();
-                }
+                if (val == "name") state = State::ItemName;
+                else if (val == "properties") state = State::ItemPropsWait;
+                else startSkip();
                 return true;
             case State::ItemProp:
-                if (val == "name") {
-                    state = State::ItemPropName;
-                } else {
-                    startSkip();
-                }
+                if (val == "name") state = State::ItemPropName;
+                else startSkip();
                 return true;
             default:
                 return false;
         }
-    }
-
-    bool parse_error(std::size_t, const std::string&, const nlohmann::json::exception& ex) override {
-        throw std::runtime_error(ex.what());
     }
 
 private:
     enum class State {
-        Root,
-        Top,
-        DataItemsWait,
-        DataItems,
-        Item,
-        ItemName,
-        ItemPropsWait,
-        ItemProps,
-        ItemProp,
-        ItemPropName,
-        Done,
+        Root, Top, DataItemsWait, DataItems, Item, ItemName,
+        ItemPropsWait, ItemProps, ItemProp, ItemPropName, Done,
     };
 
     MojangBlocks& target;
