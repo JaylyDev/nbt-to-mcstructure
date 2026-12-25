@@ -1,9 +1,13 @@
 #include <cassert>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 #include "BlockTypeConverters/AttachedStem.h"
 #include "BlockTypeConverters/Bamboo.h"
@@ -94,6 +98,7 @@
 #include "BlockTypeConverters/WeatheringCopperStair.h"
 #include "BlockTypeConverters/WeatheringCopperTrapDoor.h"
 #include "BlockTypeConverters/WitherSkull.h"
+#include "Data/BlocksJ2BSerializer.h"
 #include "Data/MinecraftBlocks.h"
 #include "Types/IntRange.h"
 
@@ -839,6 +844,107 @@ void testFixedAndImplementedConverters() {
     );
 }
 
+std::string expectedOrderedDump(const std::vector<BlockJ2BEntry>& entries) {
+    nlohmann::ordered_json obj = nlohmann::ordered_json::object();
+    for (const auto& entry : entries) {
+        obj[entry.javaKey] = entry.bedrockVal;
+    }
+    std::string dumped = obj.dump(2);
+#ifdef _WIN32
+    std::string crlf;
+    crlf.reserve(dumped.size() + entries.size() + 2);
+    for (const char ch : dumped) {
+        if (ch == '\n') {
+            crlf += "\r\n";
+        } else {
+            crlf.push_back(ch);
+        }
+    }
+    return crlf;
+#else
+    return dumped;
+#endif
+}
+
+void testBlocksJ2BSerializer() {
+    auto expectMatchesDump = [](const std::vector<BlockJ2BEntry>& entries, const std::string& label) {
+        const std::vector<std::size_t> uniqueIndices = dedupBlockJ2BEntries(entries);
+        const std::string actual = serializeBlocksJ2B(entries, uniqueIndices);
+        const std::string expected = expectedOrderedDump(entries);
+        check(actual == expected, "serializeBlocksJ2B mismatch: " + label);
+        return uniqueIndices;
+    };
+
+    const auto emptyIndices = expectMatchesDump({}, "empty object");
+    check(emptyIndices.empty() && serializeBlocksJ2B({}, emptyIndices) == "{}", "empty object equals {}");
+
+    expectMatchesDump({{0, "minecraft:air[]", "minecraft:air[]"}}, "single entry");
+
+    const std::string multiSerialized = serializeBlocksJ2B(
+        {{0, "a", "1"}, {1, "b", "2"}, {2, "c", "3"}},
+        dedupBlockJ2BEntries({{0, "a", "1"}, {1, "b", "2"}, {2, "c", "3"}})
+    );
+    check(
+        multiSerialized == expectedOrderedDump({{0, "a", "1"}, {1, "b", "2"}, {2, "c", "3"}}),
+        "multiple entries match ordered_json::dump(2)"
+    );
+    check(!multiSerialized.empty() && multiSerialized.back() == '}', "no trailing newline");
+
+    const std::vector<BlockJ2BEntry> escapedEntries = {
+        {0, "quote\"key", "quote\"val"},
+        {1, "backslash\\key", "backslash\\val"},
+        {2, "controls\b\f\n\r\t", "ctrl\x01\x1f"},
+        {3, std::string("nul\0mid", 7), std::string("del\x7f", 4)},
+        {4, "empty", ""},
+        {5, "", "empty_key"},
+        {6, "utf8_\xC3\xA9_\xE2\x9C\x93_\xF0\x9F\x98\x80", "val_\xC3\xA9_\xE2\x9C\x93_\xF0\x9F\x98\x80"},
+    };
+    expectMatchesDump(escapedEntries, "escaping and valid UTF-8");
+
+    expectThrows<nlohmann::json::type_error>(
+        [] {
+            const std::vector<BlockJ2BEntry> badUtf8 = {{0, "prefix\xFFsuffix", "v"}};
+            (void)serializeBlocksJ2B(badUtf8, dedupBlockJ2BEntries(badUtf8));
+        },
+        "invalid UTF-8 in key throws type_error"
+    );
+    expectThrows<nlohmann::json::type_error>(
+        [] {
+            const std::vector<BlockJ2BEntry> badUtf8 = {{0, "k", "prefix\xC3"}};
+            (void)serializeBlocksJ2B(badUtf8, dedupBlockJ2BEntries(badUtf8));
+        },
+        "invalid UTF-8 in value throws type_error"
+    );
+
+    const std::vector<BlockJ2BEntry> dupEntries = {
+        {0, "first", "v1"},
+        {1, "second", "v2"},
+        {2, "first", "v3"},
+        {3, "third", "v4"},
+        {4, "first", "v5"},
+        {5, "second", "v6"},
+    };
+    const auto dupIndices = expectMatchesDump(dupEntries, "duplicate keys");
+    check(dupIndices.size() == 3, "duplicate keys unique count is 3");
+    check(
+        dupIndices[0] == 4 && dupIndices[1] == 5 && dupIndices[2] == 3,
+        "duplicate keys keep first position and last value"
+    );
+
+    const std::filesystem::path tempPath = std::filesystem::temp_directory_path() / "vanilla_mappings_serializer_test.json";
+    writeStringFile(tempPath, multiSerialized);
+    std::ifstream in(tempPath, std::ios::binary);
+    const std::string roundTrip((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(tempPath);
+    check(roundTrip == multiSerialized, "writeStringFile binary round-trip");
+#ifdef _WIN32
+    check(roundTrip.find("\r\n") != std::string::npos, "Windows output uses CRLF");
+#else
+    check(roundTrip.find('\r') == std::string::npos && roundTrip.find('\n') != std::string::npos, "POSIX output uses LF");
+#endif
+}
+
 }  // namespace
 
 int main() {
@@ -847,6 +953,7 @@ int main() {
     testPortedConverters();
     testJava264Converters();
     testFixedAndImplementedConverters();
+    testBlocksJ2BSerializer();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " test(s) failed\n";

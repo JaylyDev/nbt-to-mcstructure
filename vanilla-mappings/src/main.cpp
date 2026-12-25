@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -175,6 +176,7 @@
 #include "BlockTypeConverters/WeatheringLightningRod.h"
 #include "BlockTypeConverters/WeepingVines.h"
 #include "BlockTypeConverters/WitherSkull.h"
+#include "Data/BlocksJ2BSerializer.h"
 #include "Data/JavaBlockTypes.h"
 #include "Data/MinecraftBlocks.h"
 #include "Data/SchemaJson.h"
@@ -235,13 +237,7 @@ std::string formatBedrockStateString(const BedrockProperties& props) {
     return out;
 }
 
-struct BlockJ2BEntry {
-    int id;
-    std::string javaKey;
-    std::string bedrockVal;
-};
-
-nlohmann::ordered_json createBlocksJ2B(
+std::vector<BlockJ2BEntry> createBlocksJ2B(
     const std::map<std::string, JavaBlock>& javaBlocks,
     const MojangBlocks& bedrockBlocks,
     const ConverterMap& blockTypeConverters
@@ -252,7 +248,13 @@ nlohmann::ordered_json createBlocksJ2B(
         bedrockItemNames.insert(item.name);
     }
 
+    std::size_t totalStates = 0;
+    for (const auto& [blockId, block] : javaBlocks) {
+        totalStates += block.states.size();
+    }
+
     std::vector<BlockJ2BEntry> entries;
+    entries.reserve(totalStates);
     for (const auto& [blockId, block] : javaBlocks) {
         const std::string blockType = resolveJavaBlockType(blockId, block);
         const auto convIt = blockTypeConverters.find(blockType);
@@ -285,11 +287,7 @@ nlohmann::ordered_json createBlocksJ2B(
         return a.javaKey < b.javaKey;
     });
 
-    nlohmann::ordered_json blocksJ2B = nlohmann::ordered_json::object();
-    for (const auto& entry : entries) {
-        blocksJ2B[entry.javaKey] = entry.bedrockVal;
-    }
-    return blocksJ2B;
+    return entries;
 }
 
 void assertBlockTypeConverters(const ConverterMap& converters, const std::map<std::string, JavaBlock>& javaBlocks) {
@@ -673,7 +671,10 @@ int main(int argc, char* argv[]) {
     assertBlockTypeConverters(blockTypeConverters, data.javaBlocks);
 
     const auto javaProps = getJavaBlockProperties(data.javaBlocks);
-    const nlohmann::ordered_json blocksJ2B = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
+    const std::vector<BlockJ2BEntry> entries = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
+
+    const std::vector<std::size_t> uniqueIndices = dedupBlockJ2BEntries(entries);
+    const std::string blocksJ2BJson = serializeBlocksJ2B(entries, uniqueIndices);
 
 #ifdef VANILLA_MAPPINGS_DIR
     const std::filesystem::path mappingsRoot(VANILLA_MAPPINGS_DIR);
@@ -681,8 +682,8 @@ int main(int argc, char* argv[]) {
     const std::filesystem::path mappingsRoot = dataDir.parent_path();
 #endif
     const std::filesystem::path repoRoot = mappingsRoot.parent_path();
-    writeJsonFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2B);
-    writeJsonFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2B);
+    writeStringFile(repoRoot / "cli" / "data" / "blocksJ2B.json", blocksJ2BJson);
+    writeStringFile(repoRoot / "nbt-to-mcstructure" / "blocksJ2B.json", blocksJ2BJson);
 
     const std::filesystem::path stampPath = dataDir / ".versions-stamp.json";
     const std::filesystem::path cliVersionsPath = repoRoot / "cli" / "data" / "versions.json";
@@ -697,6 +698,6 @@ int main(int argc, char* argv[]) {
     std::cout << "Java blocks: " << data.javaBlocks.size()
               << ", Java properties: " << javaProps.size()
               << ", Bedrock blocks: " << data.bedrockBlocks.data_items.size()
-              << ", Generated blocksJ2B entries: " << blocksJ2B.size() << "\n";
+              << ", Generated blocksJ2B entries: " << uniqueIndices.size() << "\n";
     return 0;
 }
