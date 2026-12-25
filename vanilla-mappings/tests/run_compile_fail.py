@@ -1,4 +1,6 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -41,42 +43,45 @@ def main() -> int:
     args = parser.parse_args()
 
     test_dir = Path(args.test_dir)
-    failures = 0
+    cases = [(True, POSITIVE_CASE), *((False, name) for name in NEGATIVE_CASES)]
 
-    pos_path = test_dir / POSITIVE_CASE
-    pos_res = subprocess.run(
-        build_compile_cmd(args.compiler, args.include_dir, pos_path, args.sysroot),
-        capture_output=True,
-        text=True,
-    )
-    if pos_res.returncode != 0:
-        print(f"FAIL [positive] {POSITIVE_CASE} exited with {pos_res.returncode}")
-        print(pos_res.stderr)
-        failures += 1
-    else:
-        print(f"PASS [positive] {POSITIVE_CASE}")
-
-    for name in NEGATIVE_CASES:
-        neg_path = test_dir / name
+    def run_case(case: tuple[bool, str]) -> tuple[bool, list[str]]:
+        is_positive, name = case
         res = subprocess.run(
-            build_compile_cmd(args.compiler, args.include_dir, neg_path, args.sysroot),
+            build_compile_cmd(args.compiler, args.include_dir, test_dir / name, args.sysroot),
             capture_output=True,
             text=True,
         )
+        if is_positive:
+            if res.returncode != 0:
+                return False, [
+                    f"FAIL [positive] {name} exited with {res.returncode}",
+                    res.stderr,
+                ]
+            return True, [f"PASS [positive] {name}"]
+
         output = res.stdout + res.stderr
         if res.returncode == 0:
-            print(f"FAIL [negative] {name} unexpectedly compiled")
-            failures += 1
-        elif (
+            return False, [f"FAIL [negative] {name} unexpectedly compiled"]
+        if (
             "No such file or directory" in output
             or "Cannot open include file" in output
             or "file not found" in output
         ):
-            print(f"FAIL [negative] {name} failed due to missing include:")
-            print(output)
-            failures += 1
-        else:
-            print(f"PASS [negative] {name} rejected (exit {res.returncode})")
+            return False, [
+                f"FAIL [negative] {name} failed due to missing include:",
+                output,
+            ]
+        return True, [f"PASS [negative] {name} rejected (exit {res.returncode})"]
+
+    failures = 0
+    max_workers = min(len(cases), os.cpu_count() or 1)
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for passed, lines in executor.map(run_case, cases):
+            for line in lines:
+                print(line)
+            if not passed:
+                failures += 1
 
     return 1 if failures else 0
 
