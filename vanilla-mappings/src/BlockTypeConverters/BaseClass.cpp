@@ -1,7 +1,10 @@
 #include "BlockTypeConverters/BaseClass.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
+#include <string_view>
 #include "Data/MinecraftBlocks.h"
 #include "Data/VanillaData.h"
 
@@ -65,15 +68,28 @@ void BlockTypeConverterBase::assertBlock(const BedrockBlock& block) {
         return;
     }
     const auto& items = getMinecraftBlocks().bedrockBlocks.data_items;
-    auto itemIt = std::find_if(items.begin(), items.end(), [&](const BedrockDataItem& item) {
-        return item.name == block.name;
-    });
-    if (itemIt == items.end()) {
+    const std::uint64_t generation = getMinecraftBlocksGeneration();
+    static std::uint64_t cachedGeneration = 0;
+    static std::unordered_map<std::string_view, std::size_t> itemIndex;
+    // Build a fresh map on re-init: MSVC unordered_map::clear() hashes old keys when sparse, which would read freed strings.
+    if (cachedGeneration != generation) {
+        std::unordered_map<std::string_view, std::size_t> nextIndex;
+        nextIndex.reserve(items.size());
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            nextIndex.emplace(items[i].name, i);
+        }
+        itemIndex.swap(nextIndex);
+        cachedGeneration = generation;
+    }
+
+    const auto itemIt = itemIndex.find(block.name);
+    if (itemIt == itemIndex.end()) {
         throw std::runtime_error("Could not find bedrock block for " + block.name);
     }
-    if (!itemIt->properties.empty()) {
+    const auto& item = items[itemIt->second];
+    if (!item.properties.empty()) {
         std::string missing;
-        for (const auto& prop : itemIt->properties) {
+        for (const auto& prop : item.properties) {
             bool found = std::any_of(block.properties.begin(), block.properties.end(), [&](const auto& pair) {
                 return pair.first == prop.name;
             });

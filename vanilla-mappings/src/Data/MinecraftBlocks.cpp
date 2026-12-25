@@ -9,6 +9,7 @@
 namespace {
 
 std::unique_ptr<MinecraftBlocksData> g_blocksData;
+std::uint64_t g_generation = 0;
 
 nlohmann::json readJsonFile(const std::filesystem::path& path) {
     std::ifstream file(path);
@@ -39,6 +40,7 @@ MinecraftBlocksData loadMinecraftBlocks(const std::filesystem::path& dataDir) {
 
 void initMinecraftBlocks(const std::filesystem::path& dataDir) {
     g_blocksData = std::make_unique<MinecraftBlocksData>(loadMinecraftBlocks(dataDir));
+    ++g_generation;
 }
 
 const MinecraftBlocksData& getMinecraftBlocks() {
@@ -46,4 +48,8 @@ const MinecraftBlocksData& getMinecraftBlocks() {
         initMinecraftBlocks();
     }
     return *g_blocksData;
+}
+
+std::uint64_t getMinecraftBlocksGeneration() {
+    return g_generation;
 }

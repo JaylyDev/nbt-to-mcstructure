@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -14,3 +15,4 @@ std::filesystem::path getDefaultDataDir();
 MinecraftBlocksData loadMinecraftBlocks(const std::filesystem::path& dataDir = getDefaultDataDir());
 void initMinecraftBlocks(const std::filesystem::path& dataDir = getDefaultDataDir());
 const MinecraftBlocksData& getMinecraftBlocks();
+std::uint64_t getMinecraftBlocksGeneration();
