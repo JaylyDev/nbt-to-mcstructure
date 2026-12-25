@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Beehive.h"
 
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 
@@ -16,17 +17,7 @@ JavaBeehiveProperties JavaBeehiveProperties::fromMap(const JavaPropertiesMap& pr
 
 BedrockBlock BeehiveTypeConverter::convertTyped(const std::string& id, const JavaBeehiveProperties& properties) const {
     BedrockBeehiveProperties states;
-    states.direction = 0;
-
-    if (properties.facing == "north") {
-        states.direction = 2;
-    } else if (properties.facing == "east") {
-        states.direction = 3;
-    } else if (properties.facing == "south") {
-        states.direction = 0;
-    } else if (properties.facing == "west") {
-        states.direction = 1;
-    }
+    states.direction = southWestNorthEastDirection(properties.facing);
 
     states.honey_level = parseIntRange<0, 5>(properties.honey_level);
     return toBedrockBlock(id, states);

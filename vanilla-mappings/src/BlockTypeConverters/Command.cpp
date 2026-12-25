@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Command.h"
 
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -16,21 +17,7 @@ JavaCommandProperties JavaCommandProperties::fromMap(const JavaPropertiesMap& pr
 BedrockBlock CommandTypeConverter::convertTyped(const std::string& id, const JavaCommandProperties& properties) const {
     BedrockCommandProperties state;
     state.conditional_bit = (properties.conditional == "true");
-    state.facing_direction = 0;
-
-    if (properties.facing == "down") {
-        state.facing_direction = 0;
-    } else if (properties.facing == "up") {
-        state.facing_direction = 1;
-    } else if (properties.facing == "north") {
-        state.facing_direction = 2;
-    } else if (properties.facing == "south") {
-        state.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        state.facing_direction = 4;
-    } else if (properties.facing == "east") {
-        state.facing_direction = 5;
-    }
+    state.facing_direction = facingDirection(properties.facing);
 
     // implement
     return toBedrockBlock(id, state);

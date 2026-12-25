@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Barrel.h"
 
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -15,22 +16,8 @@ JavaBarrelProperties JavaBarrelProperties::fromMap(const JavaPropertiesMap& prop
 
 BedrockBlock BarrelTypeConverter::convertTyped(const std::string& id, const JavaBarrelProperties& properties) const {
     BedrockBarrelProperties states;
-    states.facing_direction = 0;
     states.open_bit = false;
-
-    if (properties.facing == "north") {
-        states.facing_direction = 2;
-    } else if (properties.facing == "east") {
-        states.facing_direction = 5;
-    } else if (properties.facing == "south") {
-        states.facing_direction = 3;
-    } else if (properties.facing == "west") {
-        states.facing_direction = 4;
-    } else if (properties.facing == "up") {
-        states.facing_direction = 1;
-    } else if (properties.facing == "down") {
-        states.facing_direction = 0;
-    }
+    states.facing_direction = facingDirection(properties.facing);
 
     if (properties.open == "true") {
         states.open_bit = true;

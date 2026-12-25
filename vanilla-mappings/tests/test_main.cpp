@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "BlockStateConverters/Direction.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "BlockTypeConverters/AttachedStem.h"
 #include "BlockTypeConverters/Bamboo.h"
 #include "BlockTypeConverters/BaseClass.h"
@@ -154,6 +156,22 @@ void testIntRange() {
     expectThrows<std::out_of_range>([] { (void)parseIntRange<0, 9>("10"); }, "parseIntRange(\"10\")");
 }
 
+void testStateMapping() {
+    const std::vector<std::pair<std::string, int>> horizontal = {{"north", 2}, {"south", 3}, {"west", 4}, {"east", 5}, {"up", 0}, {"down", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : horizontal) {
+        check(horizontalFacingDirection(facing).value() == expected, "horizontalFacingDirection(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> sixWay = {{"down", 0}, {"up", 1}, {"north", 2}, {"south", 3}, {"west", 4}, {"east", 5}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : sixWay) {
+        check(facingDirection(facing).value() == expected, "facingDirection(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> classic = {{"south", 0}, {"west", 1}, {"north", 2}, {"east", 3}, {"up", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : classic) {
+        check(southWestNorthEastDirection(facing).value() == expected, "southWestNorthEastDirection(" + facing + ")");
+    }
+}
 void testPortedConverters() {
     const RailTypeConverter rail;
     const std::vector<std::pair<std::string, int>> railShapes = {
@@ -844,6 +862,7 @@ void testFixedAndImplementedConverters() {
 int main() {
     initMinecraftBlocks();
     testIntRange();
+    testStateMapping();
     testPortedConverters();
     testJava264Converters();
     testFixedAndImplementedConverters();

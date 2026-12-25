@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Button.h"
 
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -22,15 +23,7 @@ BedrockBlock ButtonTypeConverter::convertTyped(const std::string& id, const Java
     if (properties.face == "floor") {
         states.facing_direction = 1;
     } else if (properties.face == "wall") {
-        if (properties.facing == "north") {
-            states.facing_direction = 2;
-        } else if (properties.facing == "south") {
-            states.facing_direction = 3;
-        } else if (properties.facing == "west") {
-            states.facing_direction = 4;
-        } else if (properties.facing == "east") {
-            states.facing_direction = 5;
-        }
+        states.facing_direction = horizontalFacingDirection(properties.facing);
     }
 
     if (id == "minecraft:oak_button") {

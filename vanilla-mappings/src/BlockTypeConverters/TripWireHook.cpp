@@ -1,4 +1,5 @@
 #include "BlockTypeConverters/TripWireHook.h"
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -17,15 +18,7 @@ BedrockBlock TripWireHookTypeConverter::convertTyped(const std::string& id, cons
     BedrockTripWireHookProperties state{};
     state.attached_bit = (properties.attached == "true");
     state.powered_bit = (properties.powered == "true");
-    if (properties.facing == "south") {
-        state.direction = 0;
-    } else if (properties.facing == "west") {
-        state.direction = 1;
-    } else if (properties.facing == "north") {
-        state.direction = 2;
-    } else if (properties.facing == "east") {
-        state.direction = 3;
-    }
+    state.direction = southWestNorthEastDirection(properties.facing);
     return toBedrockBlock(id, state);
 }
 
