@@ -1,11 +1,14 @@
 #include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -183,56 +186,89 @@ namespace {
 
 using ConverterMap = std::unordered_map<std::string, std::shared_ptr<const BlockTypeConverterBase>>;
 
-std::map<std::string, BlockType> getJavaBlockTypes(const std::map<std::string, JavaBlock>& javaBlocks) {
-    std::map<std::string, BlockType> blockTypes;
+size_t countJavaBlockProperties(const std::map<std::string, JavaBlock>& javaBlocks) {
+    std::unordered_set<std::string_view> propNames;
     for (const auto& [blockId, block] : javaBlocks) {
-        const std::string blockType = resolveJavaBlockType(blockId, block);
-        if (!blockTypes.contains(blockType)) {
-            blockTypes.emplace(blockType, BlockType{block.properties});
-        }
-    }
-    return blockTypes;
-}
-
-std::map<std::string, std::vector<std::string>> getJavaBlockProperties(const std::map<std::string, JavaBlock>& javaBlocks) {
-    std::map<std::string, std::vector<std::string>> blockProperties;
-    for (const auto& [blockId, block] : javaBlocks) {
+        (void)blockId;
         for (const auto& [propName, values] : block.properties) {
-            auto& target = blockProperties[propName];
-            for (const auto& value : values) {
-                if (std::find(target.begin(), target.end(), value) == target.end()) {
-                    target.push_back(value);
-                }
-            }
+            (void)values;
+            propNames.insert(propName);
         }
     }
-    return blockProperties;
+    return propNames.size();
 }
 
-std::string formatJavaStateString(const JavaPropertiesMap& props) {
-    std::string out;
+void appendJavaStateEntry(std::string& out, const std::string& blockId, const JavaPropertiesMap& props) {
+    size_t extra = blockId.size() + 2;
     for (const auto& [key, value] : props) {
-        if (!out.empty()) {
-            out += ",";
-        }
-        out += key + "=" + value;
+        extra += key.size() + value.size() + 2;
     }
-    return out;
+    if (!props.empty()) {
+        --extra;
+    }
+
+    out.reserve(out.size() + extra);
+    out.append(blockId);
+    out.push_back('[');
+    bool first = true;
+    for (const auto& [key, value] : props) {
+        if (!first) {
+            out.push_back(',');
+        }
+        first = false;
+        out.append(key);
+        out.push_back('=');
+        out.append(value);
+    }
+    out.push_back(']');
 }
 
-std::string formatBedrockStateString(const BedrockProperties& props) {
-    BedrockProperties sorted = props;
-    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+void appendBedrockStateEntry(std::string& out, const std::string& name, BedrockProperties& props) {
+    const auto byKey = [](const auto& a, const auto& b) {
         return a.first < b.first;
-    });
-    std::string out;
-    for (const auto& [key, value] : sorted) {
-        if (!out.empty()) {
-            out += ",";
-        }
-        out += key + "=" + formatPropertyValue(value);
+    };
+    if (!std::is_sorted(props.begin(), props.end(), byKey)) {
+        std::sort(props.begin(), props.end(), byKey);
     }
-    return out;
+
+    size_t extra = name.size() + 2;
+    for (const auto& [key, value] : props) {
+        extra += key.size() + 2;
+        if (const auto* s = std::get_if<std::string>(&value)) {
+            extra += s->size();
+        } else if (const auto* i = std::get_if<int>(&value)) {
+            extra += (*i >= 0 && *i < 10) ? 1 : ((*i >= 0 && *i < 100) ? 2 : 11);
+        } else {
+            extra += std::get<bool>(value) ? 4 : 5;
+        }
+    }
+    if (!props.empty()) {
+        --extra;
+    }
+
+    out.reserve(out.size() + extra);
+    out.append(name);
+    out.push_back('[');
+    bool first = true;
+    for (const auto& [key, value] : props) {
+        if (!first) {
+            out.push_back(',');
+        }
+        first = false;
+        out.append(key);
+        out.push_back('=');
+        if (const auto* s = std::get_if<std::string>(&value)) {
+            out.append(*s);
+        } else if (const auto* i = std::get_if<int>(&value)) {
+            char buf[16];
+            const auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), *i);
+            (void)ec;
+            out.append(buf, static_cast<size_t>(ptr - buf));
+        } else {
+            out.append(std::get<bool>(value) ? std::string_view("true") : std::string_view("false"));
+        }
+    }
+    out.push_back(']');
 }
 
 struct BlockJ2BEntry {
@@ -252,7 +288,17 @@ nlohmann::ordered_json createBlocksJ2B(
         bedrockItemNames.insert(item.name);
     }
 
+    size_t totalStates = 0;
+    for (const auto& [blockId, block] : javaBlocks) {
+        (void)blockId;
+        totalStates += block.states.size();
+    }
+
     std::vector<BlockJ2BEntry> entries;
+    entries.reserve(totalStates);
+
+    const auto& unobtainableBlocks = getUnobtainableBlocks();
+    std::string lastValidBedrockName;
     for (const auto& [blockId, block] : javaBlocks) {
         const std::string blockType = resolveJavaBlockType(blockId, block);
         const auto convIt = blockTypeConverters.find(blockType);
@@ -263,18 +309,21 @@ nlohmann::ordered_json createBlocksJ2B(
 
         const auto& converter = convIt->second;
         for (const auto& state : block.states) {
-            const BedrockBlock bedrockBlock = converter->convert(blockId, state.properties);
-            if (!bedrockItemNames.contains(bedrockBlock.name) && !getUnobtainableBlocks().contains(bedrockBlock.name)) {
-                std::cerr << "[BlockJ2B] No bedrock block found for block id '" << blockId
-                          << "' (" << blockType << ")\n";
-                continue;
+            BedrockBlock bedrockBlock = converter->convert(blockId, state.properties);
+            if (lastValidBedrockName.empty() || bedrockBlock.name != lastValidBedrockName) {
+                if (!bedrockItemNames.contains(bedrockBlock.name) && !unobtainableBlocks.contains(bedrockBlock.name)) {
+                    std::cerr << "[BlockJ2B] No bedrock block found for block id '" << blockId
+                              << "' (" << blockType << ")\n";
+                    continue;
+                }
+                lastValidBedrockName = bedrockBlock.name;
             }
 
-            entries.push_back({
-                state.id,
-                blockId + "[" + formatJavaStateString(state.properties) + "]",
-                bedrockBlock.name + "[" + formatBedrockStateString(bedrockBlock.properties) + "]",
-            });
+            std::string javaKey;
+            appendJavaStateEntry(javaKey, blockId, state.properties);
+            std::string bedrockVal;
+            appendBedrockStateEntry(bedrockVal, bedrockBlock.name, bedrockBlock.properties);
+            entries.push_back({state.id, std::move(javaKey), std::move(bedrockVal)});
         }
     }
 
@@ -293,18 +342,20 @@ nlohmann::ordered_json createBlocksJ2B(
 }
 
 void assertBlockTypeConverters(const ConverterMap& converters, const std::map<std::string, JavaBlock>& javaBlocks) {
-    const auto blockTypes = getJavaBlockTypes(javaBlocks);
-    std::vector<std::string> missing;
-    for (const auto& [blockType, info] : blockTypes) {
+    std::set<std::string> missing;
+    for (const auto& [blockId, block] : javaBlocks) {
+        const std::string blockType = resolveJavaBlockType(blockId, block);
         if (!converters.contains(blockType)) {
-            std::cerr << "[Registry] Block type converter '" << blockType
-                      << "' is not registered in BlockTypeConverters map\n";
-            missing.push_back(blockType);
+            missing.insert(blockType);
         }
+    }
+    for (const auto& blockType : missing) {
+        std::cerr << "[Registry] Block type converter '" << blockType
+                  << "' is not registered in BlockTypeConverters map\n";
     }
     if (!missing.empty()) {
         throw std::runtime_error(
-            "Missing " + std::to_string(missing.size()) + " block type converter(s), first: " + missing.front()
+            "Missing " + std::to_string(missing.size()) + " block type converter(s), first: " + *missing.begin()
         );
     }
 }
@@ -672,7 +723,7 @@ int main(int argc, char* argv[]) {
     const ConverterMap blockTypeConverters = buildConverterRegistry();
     assertBlockTypeConverters(blockTypeConverters, data.javaBlocks);
 
-    const auto javaProps = getJavaBlockProperties(data.javaBlocks);
+    const size_t javaPropCount = countJavaBlockProperties(data.javaBlocks);
     const nlohmann::ordered_json blocksJ2B = createBlocksJ2B(data.javaBlocks, data.bedrockBlocks, blockTypeConverters);
 
 #ifdef VANILLA_MAPPINGS_DIR
@@ -695,7 +746,7 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "Java blocks: " << data.javaBlocks.size()
-              << ", Java properties: " << javaProps.size()
+              << ", Java properties: " << javaPropCount
               << ", Bedrock blocks: " << data.bedrockBlocks.data_items.size()
               << ", Generated blocksJ2B entries: " << blocksJ2B.size() << "\n";
     return 0;
