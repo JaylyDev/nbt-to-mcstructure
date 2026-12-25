@@ -1,5 +1,5 @@
 #include "BlockTypeConverters/WeatheringLightningRod.h"
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 

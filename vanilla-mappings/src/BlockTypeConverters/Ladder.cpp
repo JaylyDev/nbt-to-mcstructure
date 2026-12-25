@@ -1,6 +1,6 @@
 #include "BlockTypeConverters/Ladder.h"
 
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 using BedrockLadderProperties = LadderStates;

@@ -1,6 +1,6 @@
 #include "BlockTypeConverters/Dispenser.h"
 
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 using BedrockDispenserProperties = DispenserStates;

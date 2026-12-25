@@ -1,6 +1,6 @@
 #include "BlockTypeConverters/Grindstone.h"
 
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 
 using BedrockGrindstoneProperties = GrindstoneStates;

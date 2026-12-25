@@ -1,6 +1,6 @@
 #include "BlockTypeConverters/Dropper.h"
 
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 using BedrockDropperProperties = DropperStates;

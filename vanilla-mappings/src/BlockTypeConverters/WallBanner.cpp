@@ -1,5 +1,5 @@
 #include "BlockTypeConverters/WallBanner.h"
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "Data/VanillaData.h"
 
 namespace {

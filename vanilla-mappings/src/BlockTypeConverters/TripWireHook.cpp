@@ -1,5 +1,5 @@
 #include "BlockTypeConverters/TripWireHook.h"
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 
 namespace {

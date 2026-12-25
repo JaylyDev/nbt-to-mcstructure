@@ -1,6 +1,6 @@
 #include "BlockTypeConverters/Beehive.h"
 
-#include "BlockTypeConverters/StateMapping.h"
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 #include "Types/IntRange.h"
 

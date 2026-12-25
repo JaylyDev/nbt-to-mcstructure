@@ -3,8 +3,7 @@
 #include <string>
 #include "Types/IntRange.h"
 
-// Java `facing` to Bedrock direction numbers shared by many converters.
-// Unknown values map to 0, matching the zero-initialised state they replace.
+// Java `facing` to the Bedrock `facing_direction` state. Unknown values map to 0.
 
 // north 2, south 3, west 4, east 5.
 inline IntRange<0, 5> horizontalFacingDirection(const std::string& facing) {
@@ -19,12 +18,4 @@ inline IntRange<0, 5> horizontalFacingDirection(const std::string& facing) {
 inline IntRange<0, 5> facingDirection(const std::string& facing) {
     if (facing == "up") return 1;
     return horizontalFacingDirection(facing);
-}
-
-// south 0, west 1, north 2, east 3.
-inline IntRange<0, 3> southWestNorthEastDirection(const std::string& facing) {
-    if (facing == "west") return 1;
-    if (facing == "north") return 2;
-    if (facing == "east") return 3;
-    return 0;
 }

@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "BlockStateConverters/Direction.h"
+#include "BlockStateConverters/FacingDirection.h"
 #include "BlockTypeConverters/AttachedStem.h"
 #include "BlockTypeConverters/Bamboo.h"
 #include "BlockTypeConverters/BaseClass.h"
@@ -68,7 +70,6 @@
 #include "BlockTypeConverters/SnifferEgg.h"
 #include "BlockTypeConverters/SnowLayer.h"
 #include "BlockTypeConverters/Stairs.h"
-#include "BlockTypeConverters/StateMapping.h"
 #include "BlockTypeConverters/Stem.h"
 #include "BlockTypeConverters/Stonecutter.h"
 #include "BlockTypeConverters/Structure.h"
