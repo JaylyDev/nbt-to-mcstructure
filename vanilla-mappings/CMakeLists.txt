@@ -35,6 +35,7 @@ execute_process(
         --data-dir "${VANILLA_DATA_DIR}"
         --generated-dir "${VANILLA_GENERATED_DIR}"
         --versions-file "${VANILLA_VERSIONS_FILE}"
+    TIMEOUT 180
     RESULT_VARIABLE VANILLA_DATA_RESULT
 )
 if(NOT VANILLA_DATA_RESULT EQUAL 0)
