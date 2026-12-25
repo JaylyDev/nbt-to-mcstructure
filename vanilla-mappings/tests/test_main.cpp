@@ -94,7 +94,9 @@
 #include "BlockTypeConverters/WeatheringCopperStair.h"
 #include "BlockTypeConverters/WeatheringCopperTrapDoor.h"
 #include "BlockTypeConverters/WitherSkull.h"
+#include <nlohmann/json.hpp>
 #include "Data/MinecraftBlocks.h"
+#include "Data/SchemaJson.h"
 #include "Types/IntRange.h"
 
 namespace {
@@ -839,11 +841,49 @@ void testFixedAndImplementedConverters() {
     );
 }
 
+void testJavaPropertiesFlatMap() {
+    const JavaPropertiesMap emptyProps;
+    check(getProp(emptyProps, "facing") == "", "getProp empty default fallback");
+    check(getProp(emptyProps, "facing", "north") == "north", "getProp empty custom fallback");
+
+    const JavaPropertiesMap props = {
+        {"facing", "east"},
+        {"half", "top"},
+        {"open", "true"},
+    };
+    check(getProp(props, "facing") == "east", "getProp hit first");
+    check(getProp(props, "open") == "true", "getProp hit last");
+    check(getProp(props, "missing") == "", "getProp missing default fallback");
+    check(getProp(props, "missing", "fallback") == "fallback", "getProp missing custom fallback");
+
+    const JavaBlockState emptyState = nlohmann::json::parse(R"({"id": 1})").get<JavaBlockState>();
+    check(emptyState.id == 1 && !emptyState.is_default && emptyState.properties.empty(), "from_json missing properties");
+
+    const JavaBlockState nonObjectState = nlohmann::json::parse(R"({"id": 2, "properties": null})").get<JavaBlockState>();
+    check(nonObjectState.id == 2 && nonObjectState.properties.empty(), "from_json non-object properties");
+
+    JavaBlockState reused;
+    reused.properties = {{"stale", "value"}};
+    from_json(nlohmann::json::parse(R"({"id": 3, "default": true, "properties": {}})"), reused);
+    check(reused.id == 3 && reused.is_default && reused.properties.empty(), "from_json empty properties clears prior");
+
+    const JavaBlockState state = nlohmann::json::parse(
+        R"({"id": 42, "default": false, "properties": {"waterlogged": "false", "facing": "north", "axis": "y"}})"
+    ).get<JavaBlockState>();
+    check(state.id == 42 && !state.is_default, "from_json metadata");
+    check(state.properties.size() == 3, "from_json property count");
+    check(state.properties[0].first == "axis" && state.properties[0].second == "y", "from_json sorted index 0");
+    check(state.properties[1].first == "facing" && state.properties[1].second == "north", "from_json sorted index 1");
+    check(state.properties[2].first == "waterlogged" && state.properties[2].second == "false", "from_json sorted index 2");
+    check(getProp(state.properties, "facing") == "north", "getProp after from_json");
+}
+
 }  // namespace
 
 int main() {
     initMinecraftBlocks();
     testIntRange();
+    testJavaPropertiesFlatMap();
     testPortedConverters();
     testJava264Converters();
     testFixedAndImplementedConverters();
