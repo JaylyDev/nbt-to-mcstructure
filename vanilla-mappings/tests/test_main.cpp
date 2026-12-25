@@ -1,4 +1,7 @@
 #include <cassert>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -839,6 +842,70 @@ void testFixedAndImplementedConverters() {
     );
 }
 
+void writeTextFile(const std::filesystem::path& path, const std::string& content) {
+    std::ofstream out(path);
+    check(out.is_open(), "Failed to open temp test file: " + path.string());
+    out << content;
+}
+
+void testAssertBlock() {
+    BlockTypeConverterBase::assertBlock({"minecraft:stone", {}});
+    BlockTypeConverterBase::assertBlock({"minecraft:bedrock", {{"infiniburn_bit", false}}});
+    BlockTypeConverterBase::assertBlock({"minecraft:moving_block", {}});
+
+    expectThrows<std::runtime_error>(
+        [] { BlockTypeConverterBase::assertBlock({"minecraft:does_not_exist", {}}); },
+        "assertBlock unknown block"
+    );
+    expectThrows<std::runtime_error>(
+        [] { BlockTypeConverterBase::assertBlock({"minecraft:bedrock", {}}); },
+        "assertBlock missing property"
+    );
+
+    const std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "vanilla_mappings_assert_block_test";
+    std::filesystem::create_directories(tempDir);
+    writeTextFile(tempDir / "java-blocks.json", "{}");
+
+    const std::uint64_t gen0 = getMinecraftBlocksGeneration();
+    writeTextFile(
+        tempDir / "bedrock-blocks.json",
+        R"({"block_properties":[],"data_items":[)"
+        R"({"name":"minecraft:test_reinit_block","properties":[{"name":"first_prop"}]},)"
+        R"({"name":"minecraft:test_reinit_block","properties":[{"name":"second_prop"}]}]})"
+    );
+    initMinecraftBlocks(tempDir);
+    const std::uint64_t gen1 = getMinecraftBlocksGeneration();
+    check(gen1 > gen0, "generation incremented on re-init 1");
+
+    // Duplicate item names must keep first-match semantics like std::find_if.
+    BlockTypeConverterBase::assertBlock({"minecraft:test_reinit_block", {{"first_prop", true}}});
+    expectThrows<std::runtime_error>(
+        [] { BlockTypeConverterBase::assertBlock({"minecraft:test_reinit_block", {{"second_prop", true}}}); },
+        "assertBlock duplicate name uses first entry"
+    );
+    expectThrows<std::runtime_error>(
+        [] { BlockTypeConverterBase::assertBlock({"minecraft:stone", {}}); },
+        "assertBlock stale block rejected after re-init 1"
+    );
+
+    writeTextFile(
+        tempDir / "bedrock-blocks.json",
+        R"({"block_properties":[],"data_items":[{"name":"minecraft:test_reinit_block_v2","properties":[]}]})"
+    );
+    initMinecraftBlocks(tempDir);
+    const std::uint64_t gen2 = getMinecraftBlocksGeneration();
+    check(gen2 > gen1, "generation incremented on re-init 2");
+
+    BlockTypeConverterBase::assertBlock({"minecraft:test_reinit_block_v2", {}});
+    expectThrows<std::runtime_error>(
+        [] { BlockTypeConverterBase::assertBlock({"minecraft:test_reinit_block", {{"first_prop", true}}}); },
+        "assertBlock stale block rejected after re-init 2"
+    );
+
+    initMinecraftBlocks();
+    std::filesystem::remove_all(tempDir);
+}
+
 }  // namespace
 
 int main() {
@@ -847,6 +914,7 @@ int main() {
     testPortedConverters();
     testJava264Converters();
     testFixedAndImplementedConverters();
+    testAssertBlock();
 
     if (g_failures > 0) {
         std::cerr << g_failures << " test(s) failed\n";
