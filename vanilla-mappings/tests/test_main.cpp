@@ -1,5 +1,9 @@
 #include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -839,10 +843,192 @@ void testFixedAndImplementedConverters() {
     );
 }
 
+void testLoadMinecraftBlocksSax() {
+    namespace fs = std::filesystem;
+    struct TempDirGuard {
+        fs::path path;
+        ~TempDirGuard() {
+            std::error_code ec;
+            fs::remove_all(path, ec);
+        }
+    };
+
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const TempDirGuard tempDir{fs::temp_directory_path() / ("vanilla_mappings_sax_test_" + std::to_string(stamp))};
+    fs::create_directories(tempDir.path);
+
+    auto writeFile = [&](const char* name, const std::string& contents) {
+        std::ofstream out(tempDir.path / name, std::ios::binary | std::ios::trunc);
+        out << contents;
+    };
+
+    const std::string validJava = R"({
+  "minecraft:oak_stairs": {
+    "definition": {
+      "type": "minecraft:stair",
+      "block_set_type": "oak",
+      "color": "brown",
+      "extra_def": {"nested": [1, true, null]}
+    },
+    "extra_block": [1, {"k": "v"}],
+    "properties": {
+      "old_prop": ["removed"]
+    },
+    "properties": {
+      "facing": ["north", "south"],
+      "half": ["top", "bottom"]
+    },
+    "states": [
+      {
+        "default": true,
+        "extra_state": {"flag": false},
+        "id": 0,
+        "properties": {"old": "x"},
+        "properties": {"facing": "north", "half": "bottom"}
+      },
+      {
+        "id": 2147483647,
+        "properties": {"facing": "south", "half": "top"}
+      },
+      {
+        "id": -2147483648,
+        "properties": {}
+      }
+    ]
+  },
+  "minecraft:empty_block": {
+    "properties": {},
+    "states": []
+  },
+  "minecraft:dup_block": {
+    "definition": {"type": "minecraft:first"},
+    "states": [{"id": 1}]
+  },
+  "minecraft:dup_block": {
+    "states": [{"id": 2}]
+  }
+})";
+    const std::string validBedrock = R"({
+  "block_properties": [
+    {"name": "facing_direction", "type": "int", "values": [{"value": 2}, {"value": "north"}, {"value": true}]}
+  ],
+  "data_items": [
+    {
+      "name": "minecraft:oak_stairs",
+      "properties": [{"name": "weirdo_direction"}, {"name": "upside_down_bit"}],
+      "raw_id": 53,
+      "serialization_id": "tile.oak_stairs",
+      "extra_item": {"a": [1, 2, 3]}
+    },
+    {
+      "name": "minecraft:stone",
+      "raw_id": 1,
+      "serialization_id": 123
+    },
+    {
+      "name": "minecraft:air"
+    }
+  ],
+  "module_type": "vanilla",
+  "name": "blocks",
+  "vanilla_data_type": "block"
+})";
+
+    writeFile("java-blocks.json", validJava);
+    writeFile("bedrock-blocks.json", validBedrock);
+
+    const MinecraftBlocksData loaded = loadMinecraftBlocks(tempDir.path);
+    check(loaded.javaBlocks.size() == 3, "SAX javaBlocks size with duplicate key");
+    const auto it = loaded.javaBlocks.find("minecraft:oak_stairs");
+    check(it != loaded.javaBlocks.end(), "SAX javaBlocks oak_stairs present");
+    if (it != loaded.javaBlocks.end()) {
+        const JavaBlock& b = it->second;
+        check(b.definition.has_value() && b.definition->type == "minecraft:stair", "SAX definition.type");
+        check(!b.definition->block_set_type.has_value(), "SAX definition.block_set_type skipped");
+        check(!b.definition->color.has_value(), "SAX definition.color skipped");
+        check(b.properties.size() == 2 && !b.properties.contains("old_prop"), "SAX duplicate properties last-wins");
+        check(b.properties.at("facing").size() == 2 && b.properties.at("facing")[1] == "south", "SAX properties values");
+        check(b.states.size() == 3, "SAX states count");
+        check(b.states[0].id == 0 && !b.states[0].is_default, "SAX state id=0 and default skipped");
+        check(b.states[0].properties.size() == 2 && !b.states[0].properties.contains("old"), "SAX duplicate state properties last-wins");
+        check(b.states[0].properties.at("facing") == "north", "SAX state[0] property");
+        check(b.states[1].id == std::numeric_limits<int>::max(), "SAX state INT_MAX id");
+        check(b.states[2].id == std::numeric_limits<int>::min(), "SAX state INT_MIN id");
+    }
+
+    const auto emptyIt = loaded.javaBlocks.find("minecraft:empty_block");
+    check(emptyIt != loaded.javaBlocks.end(), "SAX empty_block present");
+    if (emptyIt != loaded.javaBlocks.end()) {
+        check(!emptyIt->second.definition.has_value(), "SAX definition absent");
+        check(emptyIt->second.properties.empty(), "SAX empty properties");
+        check(emptyIt->second.states.empty(), "SAX empty states");
+    }
+
+    // Matches nlohmann::json DOM last-wins semantics for duplicate object keys.
+    const auto dupIt = loaded.javaBlocks.find("minecraft:dup_block");
+    check(dupIt != loaded.javaBlocks.end(), "SAX dup_block present");
+    if (dupIt != loaded.javaBlocks.end()) {
+        check(!dupIt->second.definition.has_value(), "SAX dup_block last-wins definition");
+        check(dupIt->second.states.size() == 1 && dupIt->second.states[0].id == 2, "SAX dup_block last-wins state id");
+    }
+
+    check(loaded.bedrockBlocks.data_items.size() == 3, "SAX bedrock data_items size");
+    check(loaded.bedrockBlocks.block_properties.empty(), "SAX bedrock block_properties skipped");
+    check(loaded.bedrockBlocks.module_type.empty(), "SAX bedrock module_type skipped");
+    check(loaded.bedrockBlocks.name.empty(), "SAX bedrock name skipped");
+    check(loaded.bedrockBlocks.vanilla_data_type.empty(), "SAX bedrock vanilla_data_type skipped");
+    if (loaded.bedrockBlocks.data_items.size() == 3) {
+        const BedrockDataItem& first = loaded.bedrockBlocks.data_items[0];
+        check(first.name == "minecraft:oak_stairs", "SAX bedrock item[0] order and name");
+        check(first.properties.size() == 2 && first.properties[1].name == "upside_down_bit", "SAX bedrock item[0] properties");
+        check(first.raw_id == 0 && first.serialization_id.empty(), "SAX bedrock string serialization_id skipped");
+        check(loaded.bedrockBlocks.data_items[1].name == "minecraft:stone", "SAX bedrock item[1] order and name");
+        check(loaded.bedrockBlocks.data_items[1].serialization_id.empty(), "SAX bedrock int serialization_id skipped");
+        check(loaded.bedrockBlocks.data_items[2].name == "minecraft:air", "SAX bedrock item[2] order and name");
+    }
+
+    auto expectInvalidJava = [&](const std::string& payload, const std::string& label) {
+        writeFile("java-blocks.json", payload);
+        writeFile("bedrock-blocks.json", validBedrock);
+        expectThrows<std::runtime_error>([&] { (void)loadMinecraftBlocks(tempDir.path); }, label);
+    };
+    auto expectInvalidBedrock = [&](const std::string& payload, const std::string& label) {
+        writeFile("java-blocks.json", validJava);
+        writeFile("bedrock-blocks.json", payload);
+        expectThrows<std::runtime_error>([&] { (void)loadMinecraftBlocks(tempDir.path); }, label);
+    };
+
+    expectInvalidJava("{invalid json", "SAX malformed java json");
+    expectInvalidJava("{\"minecraft:stone\":{\"states\":[{\"id\":1", "SAX truncated java json");
+    expectInvalidJava("[]", "SAX java root array");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":"bad"}]}})", "SAX java string state id");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":2147483648}]}})", "SAX java state id > INT_MAX");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":-2147483649}]}})", "SAX java state id < INT_MIN");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":9999999999999999999}]}})", "SAX java state id huge uint");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":true}]}})", "SAX java bool state id");
+    expectInvalidJava(R"({"minecraft:stone":{"states":[{"id":1.5}]}})", "SAX java float state id");
+    expectInvalidJava(R"({"minecraft:stone":{"properties":{"a":[1.5]}}})", "SAX java float property value");
+    expectInvalidJava(R"({"minecraft:stone":{"definition":{"type":true}}})", "SAX java bool definition type");
+    expectInvalidJava("{\"minecraft:stone\":{\"definition\":{\"type\":\"unclosed", "SAX java unclosed string");
+    expectInvalidJava(R"({"minecraft:stone":{}} trailing)", "SAX java trailing garbage");
+
+    expectInvalidBedrock(R"({"block_properties":[]})", "SAX bedrock missing data_items");
+    expectInvalidBedrock("{\"data_items\":[{\"name\":\"minecraft:stone\"", "SAX truncated bedrock json");
+    expectInvalidBedrock(R"({"data_items":[{"name":true}]})", "SAX bedrock bool item name");
+    expectInvalidBedrock(R"({"data_items":[{"name":"minecraft:stone","properties":[{"name":1.5}]}]})", "SAX bedrock float prop name");
+    expectInvalidBedrock(R"({"data_items":[]} extra)", "SAX bedrock trailing garbage");
+
+    expectThrows<std::runtime_error>(
+        [&] { (void)loadMinecraftBlocks(tempDir.path / "does_not_exist"); },
+        "SAX missing directory"
+    );
+}
+
 }  // namespace
 
 int main() {
     initMinecraftBlocks();
+    testLoadMinecraftBlocksSax();
     testIntRange();
     testPortedConverters();
     testJava264Converters();
