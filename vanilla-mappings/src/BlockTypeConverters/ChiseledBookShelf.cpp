@@ -22,7 +22,7 @@ JavaChiseledBookShelfProperties JavaChiseledBookShelfProperties::fromMap(const J
 
 BedrockBlock ChiseledBookShelfTypeConverter::convertTyped(const std::string& id, const JavaChiseledBookShelfProperties& properties) const {
     BedrockChiseledBookShelfProperties state;
-    state.direction = southWestNorthEastDirection(properties.facing);
+    state.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
 
     // 1, 2, 4, 8, 16, 32
     int booksStored = 0;

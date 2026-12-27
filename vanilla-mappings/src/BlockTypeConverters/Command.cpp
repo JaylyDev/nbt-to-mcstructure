@@ -17,7 +17,7 @@ JavaCommandProperties JavaCommandProperties::fromMap(const JavaPropertiesMap& pr
 BedrockBlock CommandTypeConverter::convertTyped(const std::string& id, const JavaCommandProperties& properties) const {
     BedrockCommandProperties state;
     state.conditional_bit = (properties.conditional == "true");
-    state.facing_direction = facingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromFacing(properties.facing);
 
     // implement
     return toBedrockBlock(id, state);

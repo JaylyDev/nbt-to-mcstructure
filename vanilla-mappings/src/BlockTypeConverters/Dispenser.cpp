@@ -15,7 +15,7 @@ JavaDispenserProperties JavaDispenserProperties::fromMap(const JavaPropertiesMap
 BedrockBlock DispenserTypeConverter::convertTyped(const std::string& id, const JavaDispenserProperties& properties) const {
     BedrockDispenserProperties state{};
     state.triggered_bit = false;
-    state.facing_direction = facingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromFacing(properties.facing);
 
     if (properties.triggered == "true") {
         state.triggered_bit = true;

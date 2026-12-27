@@ -15,7 +15,7 @@ JavaDropperProperties JavaDropperProperties::fromMap(const JavaPropertiesMap& pr
 BedrockBlock DropperTypeConverter::convertTyped(const std::string& id, const JavaDropperProperties& properties) const {
     BedrockDropperProperties state{};
     state.triggered_bit = (properties.triggered == "true");
-    state.facing_direction = facingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromFacing(properties.facing);
 
     return toBedrockBlock(id, state);
 }

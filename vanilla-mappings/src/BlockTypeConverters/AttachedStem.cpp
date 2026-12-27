@@ -16,7 +16,7 @@ JavaAttachedStemProperties JavaAttachedStemProperties::fromMap(const JavaPropert
 BedrockBlock AttachedStemTypeConverter::convertTyped(const std::string& id, const JavaAttachedStemProperties& properties) const {
     BedrockAttachedStemProperties states;
     states.growth = 7;
-    states.facing_direction = horizontalFacingDirection(properties.facing);
+    states.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
 
     if (id == "minecraft:attached_melon_stem") {
         return toBedrockBlock("minecraft:melon_stem", states);

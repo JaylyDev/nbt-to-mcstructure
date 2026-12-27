@@ -26,7 +26,7 @@ BedrockBlock CocoaTypeConverter::convertTyped(const std::string& id, const JavaC
         state.age = 2;
     }
 
-    state.direction = southWestNorthEastDirection(properties.facing);
+    state.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
 
     // implement
     return toBedrockBlock(id, state);

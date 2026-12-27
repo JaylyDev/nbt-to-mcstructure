@@ -25,7 +25,7 @@ BedrockBlock SkullTypeConverter::convert(const std::string& id, const JavaProper
 
 BedrockBlock WallSkullTypeConverter::convertTyped(const std::string& id, const JavaWallSkullProperties& properties) const {
     BedrockSkullProperties states{};
-    states.facing_direction = horizontalFacingDirection(properties.facing);
+    states.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
 
     std::string bedrockId = id;
     if (auto pos = bedrockId.find("_wall"); pos != std::string::npos) {

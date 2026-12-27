@@ -14,7 +14,7 @@ JavaWallBannerProperties JavaWallBannerProperties::fromMap(const JavaPropertiesM
 
 BedrockBlock WallBannerTypeConverter::convertTyped(const std::string& /*id*/, const JavaWallBannerProperties& properties) const {
     BedrockWallBannerProperties state{};
-    state.facing_direction = horizontalFacingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
     return toBedrockBlock("minecraft:wall_banner", state);
 }
 

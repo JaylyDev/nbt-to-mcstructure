@@ -16,7 +16,7 @@ JavaLightningRodProperties JavaLightningRodProperties::fromMap(const JavaPropert
 BedrockBlock LightningRodTypeConverter::convertTyped(const std::string& id, const JavaLightningRodProperties& properties) const {
     BedrockLightningRodProperties state{};
     state.powered_bit = (properties.powered == "true");
-    state.facing_direction = facingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromFacing(properties.facing);
 
     return toBedrockBlock(id, state);
 }

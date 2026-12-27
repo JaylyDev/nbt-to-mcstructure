@@ -18,7 +18,7 @@ BedrockBlock TripWireHookTypeConverter::convertTyped(const std::string& id, cons
     BedrockTripWireHookProperties state{};
     state.attached_bit = (properties.attached == "true");
     state.powered_bit = (properties.powered == "true");
-    state.direction = southWestNorthEastDirection(properties.facing);
+    state.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
     return toBedrockBlock(id, state);
 }
 

@@ -14,7 +14,7 @@ JavaLadderProperties JavaLadderProperties::fromMap(const JavaPropertiesMap& prop
 
 BedrockBlock LadderTypeConverter::convertTyped(const std::string& id, const JavaLadderProperties& properties) const {
     BedrockLadderProperties state{};
-    state.facing_direction = horizontalFacingDirection(properties.facing);
+    state.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
     return toBedrockBlock(id, state);
 }
 

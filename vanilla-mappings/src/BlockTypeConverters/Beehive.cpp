@@ -17,7 +17,7 @@ JavaBeehiveProperties JavaBeehiveProperties::fromMap(const JavaPropertiesMap& pr
 
 BedrockBlock BeehiveTypeConverter::convertTyped(const std::string& id, const JavaBeehiveProperties& properties) const {
     BedrockBeehiveProperties states;
-    states.direction = southWestNorthEastDirection(properties.facing);
+    states.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
 
     states.honey_level = parseIntRange<0, 5>(properties.honey_level);
     return toBedrockBlock(id, states);

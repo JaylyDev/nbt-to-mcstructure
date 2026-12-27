@@ -23,7 +23,7 @@ BedrockBlock ButtonTypeConverter::convertTyped(const std::string& id, const Java
     if (properties.face == "floor") {
         states.facing_direction = 1;
     } else if (properties.face == "wall") {
-        states.facing_direction = horizontalFacingDirection(properties.facing);
+        states.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
     }
 
     if (id == "minecraft:oak_button") {

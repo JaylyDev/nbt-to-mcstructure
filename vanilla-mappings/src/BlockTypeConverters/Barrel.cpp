@@ -17,7 +17,7 @@ JavaBarrelProperties JavaBarrelProperties::fromMap(const JavaPropertiesMap& prop
 BedrockBlock BarrelTypeConverter::convertTyped(const std::string& id, const JavaBarrelProperties& properties) const {
     BedrockBarrelProperties states;
     states.open_bit = false;
-    states.facing_direction = facingDirection(properties.facing);
+    states.facing_direction = FacingDirectionStateConverter::fromFacing(properties.facing);
 
     if (properties.open == "true") {
         states.open_bit = true;

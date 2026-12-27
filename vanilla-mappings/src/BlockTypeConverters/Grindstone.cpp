@@ -15,7 +15,7 @@ JavaGrindstoneProperties JavaGrindstoneProperties::fromMap(const JavaPropertiesM
 BedrockBlock GrindstoneTypeConverter::convertTyped(const std::string& id, const JavaGrindstoneProperties& properties) const {
     BedrockGrindstoneProperties state{};
     state.attachment = "standing";
-    state.direction = southWestNorthEastDirection(properties.facing);
+    state.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
 
     if (properties.face == "floor") {
         state.attachment = "standing";

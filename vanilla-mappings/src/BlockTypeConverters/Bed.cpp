@@ -19,7 +19,7 @@ BedrockBlock BedTypeConverter::convertTyped(const std::string& /*id*/, const Jav
     BedrockBedProperties states;
     states.head_piece_bit = false;
     states.occupied_bit = false;
-    states.direction = southWestNorthEastDirection(properties.facing);
+    states.direction = DirectionStateConverter::fromSouthWestNorthEast(properties.facing);
 
     if (properties.part == "head") {
         states.head_piece_bit = true;

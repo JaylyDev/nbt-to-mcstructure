@@ -109,7 +109,7 @@ BedrockBlock WallHangingSignTypeConverter::convert(const std::string& id, const 
 
 BedrockBlock WallSignTypeConverter::convertTyped(const std::string& id, const JavaWallSignProperties& properties) const {
     BedrockWallSignProperties states{};
-    states.facing_direction = horizontalFacingDirection(properties.facing);
+    states.facing_direction = FacingDirectionStateConverter::fromHorizontalFacing(properties.facing);
 
     const auto& map = getWallSignsMap();
     const auto it = map.find(id);
