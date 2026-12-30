@@ -5,6 +5,14 @@
 #include <utility>
 #include <vector>
 
+#include "BlockStateConverters/CrackedState.h"
+#include "BlockStateConverters/Direction.h"
+#include "BlockStateConverters/DripstoneThickness.h"
+#include "BlockStateConverters/FacingDirection.h"
+#include "BlockStateConverters/MinecraftCorner.h"
+#include "BlockStateConverters/MultiFaceDirectionBits.h"
+#include "BlockStateConverters/SculkSensorPhase.h"
+#include "BlockStateConverters/WeirdoDirection.h"
 #include "BlockTypeConverters/AttachedStem.h"
 #include "BlockTypeConverters/Bamboo.h"
 #include "BlockTypeConverters/BaseClass.h"
@@ -154,6 +162,98 @@ void testIntRange() {
 
     check(parseIntRange<0, 9>("5").value() == 5, "parseIntRange(\"5\")");
     expectThrows<std::out_of_range>([] { (void)parseIntRange<0, 9>("10"); }, "parseIntRange(\"10\")");
+}
+
+void testBlockStateConverters() {
+    const std::vector<std::pair<std::string, int>> horizontal = {{"north", 2}, {"south", 3}, {"west", 4}, {"east", 5}, {"up", 0}, {"down", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : horizontal) {
+        check(FacingDirectionStateConverter::fromHorizontalFacing(facing).value() == expected, "FacingDirection::fromHorizontalFacing(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> sixWay = {{"down", 0}, {"up", 1}, {"north", 2}, {"south", 3}, {"west", 4}, {"east", 5}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : sixWay) {
+        check(FacingDirectionStateConverter::fromFacing(facing).value() == expected, "FacingDirection::fromFacing(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> swne = {{"south", 0}, {"west", 1}, {"north", 2}, {"east", 3}, {"up", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : swne) {
+        check(DirectionStateConverter::fromSouthWestNorthEast(facing).value() == expected, "Direction::fromSouthWestNorthEast(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> nesw = {{"north", 0}, {"east", 1}, {"south", 2}, {"west", 3}, {"up", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : nesw) {
+        check(DirectionStateConverter::fromNorthEastSouthWest(facing).value() == expected, "Direction::fromNorthEastSouthWest(" + facing + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> ewsn = {{"east", 0}, {"west", 1}, {"south", 2}, {"north", 3}, {"up", 0}, {"", 0}, {"bogus", 0}};
+    for (const auto& [facing, expected] : ewsn) {
+        check(DirectionStateConverter::fromEastWestSouthNorth(facing).value() == expected, "Direction::fromEastWestSouthNorth(" + facing + ")");
+    }
+
+    check(MultiFaceDirectionBitsStateConverter::fromFaces("false", "false", "false", "false", "false", "false").value() == 0, "MultiFace none");
+    check(MultiFaceDirectionBitsStateConverter::fromFaces("true", "true", "true", "true", "true", "true").value() == 63, "MultiFace all");
+    check(MultiFaceDirectionBitsStateConverter::fromFaces("true", "false", "true", "false", "true", "false").value() == 42, "MultiFace east+west+up");
+    check(MultiFaceDirectionBitsStateConverter::fromFaces("", "", "", "", "", "true").value() == 1, "MultiFace down+empty");
+    check(MultiFaceDirectionBitsStateConverter::fromFaces("bogus", "true", "false", "true", "false", "false").value() == 20, "MultiFace north+south+bogus");
+
+    const std::vector<std::pair<std::string, std::string>> thicknesses = {
+        {"tip_merge", "merge"},
+        {"", "tip"},
+        {"tip", "tip"},
+        {"frustum", "frustum"},
+        {"middle", "middle"},
+        {"base", "base"},
+    };
+    for (const auto& [input, expected] : thicknesses) {
+        check(DripstoneThicknessStateConverter::fromThickness(input) == expected, "DripstoneThickness::fromThickness(" + input + ")");
+    }
+
+    const std::vector<std::pair<std::string, std::string>> hatches = {
+        {"0", "no_cracks"},
+        {"1", "cracked"},
+        {"2", "max_cracked"},
+        {"", "no_cracks"},
+        {"bogus", "no_cracks"},
+    };
+    for (const auto& [input, expected] : hatches) {
+        check(CrackedStateConverter::fromHatch(input) == expected, "CrackedState::fromHatch(" + input + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> phases = {
+        {"inactive", 0},
+        {"active", 1},
+        {"cooldown", 2},
+        {"", 0},
+        {"bogus", 0},
+    };
+    for (const auto& [input, expected] : phases) {
+        check(SculkSensorPhaseStateConverter::fromPhase(input).value() == expected, "SculkSensorPhase::fromPhase(" + input + ")");
+    }
+
+    const std::vector<std::pair<std::string, int>> weirdo = {
+        {"east", 0},
+        {"west", 1},
+        {"south", 2},
+        {"north", 3},
+        {"", 0},
+        {"bogus", 0},
+    };
+    for (const auto& [input, expected] : weirdo) {
+        check(WeirdoDirectionStateConverter::fromFacing(input).value() == expected, "WeirdoDirection::fromFacing(" + input + ")");
+    }
+
+    const std::vector<std::pair<std::string, std::string>> corners = {
+        {"straight", "none"},
+        {"inner_left", "inner_left"},
+        {"inner_right", "inner_right"},
+        {"outer_left", "outer_left"},
+        {"outer_right", "outer_right"},
+        {"", "none"},
+        {"bogus", "none"},
+    };
+    for (const auto& [input, expected] : corners) {
+        check(MinecraftCornerStateConverter::fromShape(input) == expected, "MinecraftCorner::fromShape(" + input + ")");
+    }
 }
 
 void testPortedConverters() {
@@ -884,6 +984,7 @@ int main() {
     initMinecraftBlocks();
     testIntRange();
     testJavaPropertiesFlatMap();
+    testBlockStateConverters();
     testPortedConverters();
     testJava264Converters();
     testFixedAndImplementedConverters();

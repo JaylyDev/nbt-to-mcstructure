@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Bell.h"
 
+#include "BlockStateConverters/Direction.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -17,18 +18,9 @@ JavaBellProperties JavaBellProperties::fromMap(const JavaPropertiesMap& props) {
 BedrockBlock BellTypeConverter::convertTyped(const std::string& id, const JavaBellProperties& properties) const {
     BedrockBellProperties states;
     states.attachment = "";
-    states.direction = 0;
     states.toggle_bit = false;
 
-    if (properties.facing == "north") {
-        states.direction = 0;
-    } else if (properties.facing == "east") {
-        states.direction = 1;
-    } else if (properties.facing == "south") {
-        states.direction = 2;
-    } else if (properties.facing == "west") {
-        states.direction = 3;
-    }
+    states.direction = DirectionStateConverter::fromNorthEastSouthWest(properties.facing);
 
     // floor = standing, ceiling = hanging, single_wall = side, double_wall = multiple
     if (properties.attachment == "floor") {

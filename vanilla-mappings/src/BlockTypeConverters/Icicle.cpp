@@ -1,5 +1,6 @@
 #include "BlockTypeConverters/Icicle.h"
 
+#include "BlockStateConverters/DripstoneThickness.h"
 #include "Data/VanillaData.h"
 
 using BedrockIcicleProperties = IcicleStates;
@@ -18,11 +19,7 @@ BedrockBlock IcicleTypeConverter::convertTyped(const std::string& id, const Java
     state.attached_bit = (properties.attached == "true");
     state.hanging = (properties.vertical_direction == "down");
 
-    if (properties.thickness == "tip_merge") {
-        state.dripstone_thickness = "merge";
-    } else if (!properties.thickness.empty()) {
-        state.dripstone_thickness = properties.thickness;
-    }
+    state.dripstone_thickness = DripstoneThicknessStateConverter::fromThickness(properties.thickness);
 
     return toBedrockBlock(id, state);
 }

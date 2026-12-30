@@ -1,4 +1,5 @@
 #include "BlockTypeConverters/TurtleEgg.h"
+#include "BlockStateConverters/CrackedState.h"
 #include "Data/VanillaData.h"
 
 namespace {
@@ -14,13 +15,7 @@ JavaTurtleEggProperties JavaTurtleEggProperties::fromMap(const JavaPropertiesMap
 
 BedrockBlock TurtleEggTypeConverter::convertTyped(const std::string& id, const JavaTurtleEggProperties& properties) const {
     BedrockTurtleEggProperties state{};
-    if (properties.hatch == "1") {
-        state.cracked_state = "cracked";
-    } else if (properties.hatch == "2") {
-        state.cracked_state = "max_cracked";
-    } else {
-        state.cracked_state = "no_cracks";
-    }
+    state.cracked_state = CrackedStateConverter::fromHatch(properties.hatch);
 
     if (properties.eggs == "2") {
         state.turtle_egg_count = "two_egg";
