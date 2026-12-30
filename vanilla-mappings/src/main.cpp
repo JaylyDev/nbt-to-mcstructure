@@ -210,6 +210,14 @@ std::map<std::string, std::vector<std::string>> getJavaBlockProperties(const std
 }
 
 std::string formatJavaStateString(const JavaPropertiesMap& props) {
+    auto byKey = [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    };
+    if (!std::is_sorted(props.begin(), props.end(), byKey)) {
+        JavaPropertiesMap sorted = props;
+        std::sort(sorted.begin(), sorted.end(), byKey);
+        return formatJavaStateString(sorted);
+    }
     std::string out;
     for (const auto& [key, value] : props) {
         if (!out.empty()) {

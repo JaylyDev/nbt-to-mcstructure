@@ -3,13 +3,15 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 using PropertyValue = std::variant<std::string, int, bool>;
 using BedrockProperties = std::vector<std::pair<std::string, PropertyValue>>;
-using JavaPropertiesMap = std::map<std::string, std::string>;
+// Sorted lexicographically by key; flat vector avoids per-state RB-tree node overhead.
+using JavaPropertiesMap = std::vector<std::pair<std::string, std::string>>;
 
 struct JavaBlockDefinition {
     std::string type;
@@ -62,11 +64,13 @@ struct MojangBlocks {
     std::string vanilla_data_type;
 };
 
-inline std::string getProp(const JavaPropertiesMap& props, const std::string& key, const std::string& fallback = "") {
-    if (auto it = props.find(key); it != props.end()) {
-        return it->second;
+inline std::string getProp(const JavaPropertiesMap& props, std::string_view key, std::string_view fallback = "") {
+    for (const auto& [k, v] : props) {
+        if (k == key) {
+            return v;
+        }
     }
-    return fallback;
+    return std::string(fallback);
 }
 
 inline std::string formatPropertyValue(const PropertyValue& value) {

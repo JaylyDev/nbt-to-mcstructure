@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 #include "Data/Schema.h"
 
@@ -16,8 +17,19 @@ inline void from_json(const nlohmann::json& j, JavaBlockDefinition& d) {
 inline void from_json(const nlohmann::json& j, JavaBlockState& s) {
     s.is_default = j.value("default", false);
     s.id = j.value("id", 0);
+    s.properties.clear();
     if (j.contains("properties") && j["properties"].is_object()) {
-        j.at("properties").get_to(s.properties);
+        const auto& propsJson = j.at("properties");
+        s.properties.reserve(propsJson.size());
+        for (const auto& [key, value] : propsJson.items()) {
+            s.properties.emplace_back(key, value.get<std::string>());
+        }
+        auto byKey = [](const auto& a, const auto& b) {
+            return a.first < b.first;
+        };
+        if (!std::is_sorted(s.properties.begin(), s.properties.end(), byKey)) {
+            std::sort(s.properties.begin(), s.properties.end(), byKey);
+        }
     }
 }
 
